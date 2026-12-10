@@ -178,6 +178,8 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #crumbs button { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; }
 #crumbs button:hover { text-decoration: underline; }
 #crumbs .up { padding-right: 2px; }
+#crumbs .home { display: inline-flex; }
+#crumbs .home svg { width: 15px; height: 15px; }
 #crumbs b { color: var(--ink); font-weight: 600; }
 #app.fv #crumbs.show { display: none; }   /* the focus view's caption has its own way up */
 #hintTop { padding: 0 14px; color: var(--ink3); font-size: 12px; }
@@ -1145,11 +1147,17 @@ function steps() {
   return [listStep("anatomy"), div(a.division), name];
 }
 let STEPS = [];
+//  Home, first on the path: nothing chosen, the whole brain from the start view; colour, labels and Display stay.
+const homeStep = { home: true, name: "Whole brain", go: () => { select(null); clearView(); flyTo(new THREE.Vector3(), HOME, fitDist()); } };
+const HOME_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>`;
 function renderCrumbs() {
-  STEPS = steps();
+  const path = steps();
+  STEPS = path.length ? [homeStep, ...path] : [];
   const el = $("#crumbs"), on = STEPS.length > 0 && !TOUR;
   el.innerHTML = on ? `<button class="up" data-step="${STEPS.length - 2}" title="Up one step (Esc)">←</button>${STEPS.map((x, k) =>
-    (k ? `<span class="sep">›</span>` : "") + (x.here ? `<b>${esc(x.name)}</b>` : `<button data-step="${k}">${esc(x.name)}</button>`)).join("")}` : "";
+    (k ? `<span class="sep">›</span>` : "") + (x.here ? `<b>${esc(x.name)}</b>`
+      : x.home ? `<button class="home" data-step="${k}" title="${x.name}" aria-label="${x.name}">${HOME_ICON}</button>`
+      : `<button data-step="${k}">${esc(x.name)}</button>`)).join("")}` : "";
   el.classList.toggle("show", on);
 }
 $("#crumbs").addEventListener("click", (e) => { const st = e.target.closest("[data-step]"); const x = st && STEPS[+st.dataset.step]; if (x && x.go) x.go(); });
@@ -1618,7 +1626,7 @@ function caption() {
 $("#caption").addEventListener("click", (e) => {
   const t = e.target, st = t.closest("[data-step]"), act = t.closest("[data-act]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]");
   if (t.closest("[data-more]")) { S.fvMore = !S.fvMore; caption(); return; }
-  if (st) { const x = STEPS[+st.dataset.step] || steps()[+st.dataset.step]; if (x && x.go) x.go(); return; }
+  if (st) { const x = steps()[+st.dataset.step]; if (x && x.go) x.go(); return; }
   if (act) return action(act.dataset.act);
   if (net) return select({ t: "net", id: net.dataset.net });
   if (ar) return select({ t: "area", id: +ar.dataset.area });
