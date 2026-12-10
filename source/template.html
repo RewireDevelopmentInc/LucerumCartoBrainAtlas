@@ -872,7 +872,7 @@ function renderSide() {
       const divs = D.divisions.filter((d) => A.some((a) => a.division === d && pred(a)));
       let part = "";
       for (const d of divs) {
-        const ids = A.map((a, i) => i).filter((i) => A[i].division === d && pred(A[i]) && has(`${d} ${A[i].name} ${A[i].short} ${A[i].anatomy}`));
+        const ids = A.map((a, i) => i).filter((i) => A[i].division === d && pred(A[i]) && has(`${d} ${A[i].name} ${A[i].short} ${A[i].anatomy}`)).sort(byName);
         if (!ids.length) continue;
         const key = title + d, open = S.q || S.open.has(key);
         part += `<div class="grp ${open ? "open" : ""}"><button class="gh" data-toggle="${esc(key)}"><span class="chev">›</span><span class="sw" style="background:${divColour[d]}"></span>`
@@ -975,7 +975,7 @@ function sheet() {
       ${over.length ? `<details class="other-nets"><summary>Shares areas with<span class="c">${over.length}</span></summary><div>${bars(over, (k) => netColour[k], "data-net")}</div></details>` : ""}
       ${n.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${n.subdomains.length}</span></summary><div>${chips(n.subdomains)}</div></details>` : ""}</div>`;
   }
-  const d = s.id, ids = A.map((a, i) => i).filter((i) => A[i].division === d);
+  const d = s.id, ids = A.map((a, i) => i).filter((i) => A[i].division === d).sort(byName);
   const byNet = {}; ids.forEach((i) => netsOf[i].forEach((id) => byNet[id] = (byNet[id] || 0) + 1));
   return crumb([esc(d)]) + `<div class="sheet"><h1>${esc(d)}</h1><div class="sub">${ids.length} areas · ${[...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ")}</div>
     <details open><summary>Areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
