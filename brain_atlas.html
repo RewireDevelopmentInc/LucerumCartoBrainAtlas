@@ -1672,13 +1672,30 @@ function frame() {
 resize();
 const intro = !location.hash.slice(1);
 const start = readHash();
+//  A link that names an area or a network (Carto's "Open in Brain Atlas") opens it as a click would: an area that
+//  can hardly be seen from outside is shown alone, the camera turns to the area, a network's lines draw in.
+const linked = S.sel; S.sel = null;
 renderSide();
 camera.position.set(...HOME).normalize().multiplyScalar(fitDist());
 controls.target.set(0, 0, 0);
 refresh();
+function openLinked(sel, view) {
+  if (sel) select(sel);
+  if (view) setView(view);
+  else if (sel && sel.t === "area") { const p = areaWorld(sel.id); flyTo(p, outward(p), 320, 1.6); }
+}
 if (start.explode) setExplode(true);
 if (start.names) setNames(true);
-if (start.view) setView(start.view);
+openLinked(linked, start.view);
+//  A new link into a tab that already shows the atlas changes only the part after "#": open what it names, too.
+//  (The page writes its own state with replaceState, which never fires this.)
+addEventListener("hashchange", () => {
+  if (TOUR) endTour();
+  const was = S.sel; S.sel = null;
+  const st = readHash(), sel = S.sel; S.sel = was;
+  setColour(S.colour); setExplode(st.explode); setNames(st.names);
+  openLinked(sel, st.view);
+});
 if (intro && !CALM) {
   //  The opening: the pieces come together from the exploded view while the camera glides in.
   explodeT = 1; springK = 7;
