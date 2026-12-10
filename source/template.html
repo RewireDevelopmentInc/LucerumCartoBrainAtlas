@@ -461,11 +461,11 @@ shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = -1; scene.add(shadow);
 const SEG = 20;
 //  Each line segment is a ribbon two triangles wide, turned to face the screen: WebGL draws plain lines 1 px wide.
 const arcMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 2.6 * renderer.getPixelRatio() } },
+  uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 14.0 * renderer.getPixelRatio() } },
   vertexShader: `attribute vec3 other; attribute float side; attribute float endp; attribute float along; attribute vec4 col;
-    uniform vec2 uRes; uniform float uWidth; varying float vAlong; varying vec4 vCol;
+    uniform vec2 uRes; uniform float uWidth; varying float vAlong; varying float vSide; varying vec4 vCol;
     void main() {
-      vAlong = along; vCol = col;
+      vAlong = along; vSide = side; vCol = col;
       vec4 pa = projectionMatrix * modelViewMatrix * vec4(position, 1.0), pb = projectionMatrix * modelViewMatrix * vec4(other, 1.0);
       vec2 d = (pb.xy / pb.w - pa.xy / pa.w) * uRes;
       vec2 n = length(d) > 1e-6 ? normalize(vec2(-d.y, d.x)) : vec2(0.0, 1.0);
@@ -473,10 +473,20 @@ const arcMat = new THREE.ShaderMaterial({
       q.xy += n * side * uWidth / uRes * q.w;
       gl_Position = q;
     }`,
-  fragmentShader: `uniform float uTime; uniform float uFade; varying float vAlong; varying vec4 vCol;
+  //  The ribbon is 14 px wide: the line is its thin, light core; the flow is a comet in a deep shade of the network's
+  //  colour (white would vanish on the light stage), edged in white so it reads over any area colour.
+  fragmentShader: `uniform float uTime; uniform float uFade; varying float vAlong; varying float vSide; varying vec4 vCol;
     void main() {
-      float p = fract(vAlong - uTime * 0.45), pulse = exp(-p * 12.0);
-      gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), 0.35 * pulse), vCol.a * uFade * min(1.0, 0.7 + 0.6 * pulse));
+      float w = abs(vSide), q = fract(uTime * 0.32 - vAlong);
+      float tail = exp(-q * 4.0), nose = sqrt(clamp(q / 0.05, 0.0, 1.0)), r = (0.25 + 0.45 * tail) * nose;
+      float core = 1.0 - smoothstep(0.13, 0.2, w);
+      float body = tail > 0.12 && q > 0.002 ? 1.0 - smoothstep(r - 0.05, r, w) : 0.0;
+      float rim = tail > 0.12 && q > 0.002 ? (1.0 - smoothstep(r + 0.12, r + 0.2, w)) * (1.0 - body) : 0.0;
+      vec3 deep = mix(vCol.rgb, vec3(0.145, 0.133, 0.298), 0.3);
+      vec3 c = body > 0.0 ? deep : rim > 0.0 ? vec3(1.0) : vCol.rgb;
+      float a = max(max(core * 0.6, body * min(1.0, tail * 1.6)), rim * 0.9 * min(1.0, tail * 1.6));
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(c, vCol.a * uFade * a);
       #include <colorspace_fragment>
     }`,
   transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
