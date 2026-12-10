@@ -1005,7 +1005,7 @@ function sheet() {
       <h1>${esc(na.abbr)} and ${esc(nb.abbr)}</h1><div class="sub">${esc(na.name)} and ${esc(nb.name)}</div>
       <div class="kv" style="grid-template-columns:auto 1fr"><span>${swi(CMP.both)}Both</span><span>${both.length} areas</span>
         <span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span>${oa.length} areas</span><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span>${ob.length} areas</span></div>
-      <div class="acts"><button class="act" data-act="swap">⇄ Swap</button></div>
+      <div class="acts"><button class="act on" data-act="uncmp" title="Back to the ${esc(na.name)} on its own">← Back to ${esc(na.abbr)}</button><button class="act" data-act="swap">⇄ Swap</button><button class="act" data-act="clear" title="Close both networks">✕ Stop comparing</button></div>
       <details open><summary><span>${swi(CMP.both)}Shared</span><span class="c">${both.length}</span></summary><div>${rows(both)}</div></details>
       <details><summary><span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span class="c">${oa.length}</span></summary><div>${rows(oa)}</div></details>
       <details><summary><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span class="c">${ob.length}</span></summary><div>${rows(ob)}</div></details></div>`;
@@ -1100,6 +1100,8 @@ function action(a) {
   if (a === "centre") centreOn(i);
   if (a === "tour") startTour(tourOfNet(S.sel.id));
   if (a === "swap") select({ t: "cmp", a: S.sel.b, b: S.sel.a });
+  if (a === "uncmp") select({ t: "net", id: S.sel.a });
+  if (a === "clear") select(null);
   if (a === "twin") { const n = A[i].name, t = n.slice(0, -2) + (n.endsWith("-L") ? "-R" : "-L"); if (t in areaIdx) select({ t: "area", id: areaIdx[t] }); }
 }
 
