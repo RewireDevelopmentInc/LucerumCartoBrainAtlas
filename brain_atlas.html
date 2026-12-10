@@ -585,11 +585,16 @@ controls.rotateSpeed = 0.8;
 //  ── colour state: one texel per area (index 0 = the piece's own tissue), read in the vertex shader, so colours
 //  blend across area borders and every change fades on the GPU's side of a 167-texel upload ──
 const W = A.length + 1;
+//  The person's "reduce motion" setting: every animation added for show is left out, only the changes themselves happen.
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stateData = new Float32Array(W * 4), fxData = new Float32Array(W * 4);
 const stateTex = new THREE.DataTexture(stateData, W, 1, THREE.RGBAFormat, THREE.FloatType);
 const fxTex = new THREE.DataTexture(fxData, W, 1, THREE.RGBAFormat, THREE.FloatType);
 for (const t of [stateTex, fxTex]) { t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; }
-const shared = { uState: { value: stateTex }, uFx: { value: fxTex }, uW: { value: W }, uAccent: { value: new THREE.Color("#6288E4") } };
+//  each area's outward direction (from the brain's centre to the area's), which the hover lift moves it along
+const dirData = new Float32Array(W * 4), dirTex = new THREE.DataTexture(dirData, W, 1, THREE.RGBAFormat, THREE.FloatType);
+dirTex.magFilter = dirTex.minFilter = THREE.NearestFilter;
+const shared = { uState: { value: stateTex }, uFx: { value: fxTex }, uDir: { value: dirTex }, uW: { value: W }, uAccent: { value: new THREE.Color("#6288E4") } };
 //  Carto's brand gradient (ThemeColors.cartoGradient*) as a faint rim light: blue on the upper edges, purple below.
 shared.uRim = { value: 1 }; shared.uRimA = { value: new THREE.Color("#3B5BD8") }; shared.uRimB = { value: new THREE.Color("#9235C3") };
 shared.uCap = { value: new THREE.Color("#E4D8CF") };
@@ -608,19 +613,21 @@ function material(pass, tissue, cut) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, own);
     sh.vertexShader = `attribute float fold; attribute float region; varying float vFold; varying vec4 vRC; varying float vLift;
-      uniform sampler2D uState; uniform sampler2D uFx; uniform float uW; uniform vec4 uTissue;\n` + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      uniform sampler2D uState; uniform sampler2D uFx; uniform sampler2D uDir; uniform float uW; uniform vec4 uTissue; varying float vFlash;\n` + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       vFold = fold;
       vec2 uvS = vec2((region + 0.5) / uW, 0.5);
       vec4 st = texture(uState, uvS), fx = texture(uFx, uvS);
       vRC = region < 0.5 ? uTissue : st;
-      vLift = region < 0.5 ? 0.0 : fx.r + 0.55 * fx.g;`);
-    sh.fragmentShader = `varying float vFold; varying vec4 vRC; varying float vLift; uniform vec3 uAccent; uniform float uPass;
+      vLift = region < 0.5 ? 0.0 : fx.r + 0.55 * fx.g;
+      vFlash = region < 0.5 ? 0.0 : fx.b;
+      if (region > 0.5) transformed += texture(uDir, uvS).xyz * (1.8 * fx.g);`);
+    sh.fragmentShader = `varying float vFold; varying vec4 vRC; varying float vLift; varying float vFlash; uniform vec3 uAccent; uniform float uPass;
       uniform float uRim; uniform vec3 uRimA; uniform vec3 uRimB; uniform vec3 uCap;\n` + sh.fragmentShader
       .replace("vec4 diffuseColor = vec4( diffuse, opacity );", `vec4 diffuseColor = vec4( gl_FrontFacing ? vRC.rgb : uCap, vRC.a * opacity );
         if (uPass < 0.5 && diffuseColor.a < 0.995) discard;
         if (uPass > 0.5 && (diffuseColor.a >= 0.995 || diffuseColor.a < 0.01)) discard;`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uAccent * (0.30 * vLift);
+        totalEmissiveRadiance += uAccent * (0.30 * vLift) + (vRC.rgb * 0.6 + 0.22) * vFlash;
         if (gl_FrontFacing) {
           float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
           totalEmissiveRadiance += mix(uRimB, uRimA, clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * (0.42 * uRim * rimF);
@@ -669,9 +676,18 @@ const brainBox = new THREE.Box3().setFromObject(root);
 const C = brainBox.getCenter(new THREE.Vector3());
 root.position.copy(C).negate();
 const maxOff = Math.max(...pieces.map((m) => m.userData.off.length()));
-pieces.forEach((m) => m.userData.delay = 0.25 * (m.userData.P.kind === "hemi" ? 0 : m.userData.off.length() / maxOff));
+//  Explode goes in waves: the hemispheres open first, then the cerebellum, the brainstem and the deep structures from
+//  the outside in; going back, the reverse. With reduced motion, everything moves together.
+const WAVE = { hemi: 0, cerebellum: 1, brainstem: 1.6, deep: 2, nucleus: 2.4 };
+pieces.forEach((m) => { const u = m.userData; u.delay = CALM ? 0 : 0.13 * (WAVE[u.P.kind] ?? 2) + 0.1 * (u.off.length() / maxOff); u.e = u.from = u.to = 0; u.t = u.dur = 1; });
+const maxDelay = Math.max(...pieces.map((m) => m.userData.delay));
+//  each piece moves on its own clock: it waits its turn in the wave, then eases out (or back, in the reverse order)
+function wave(to, dur, stretch = 1) {
+  for (const g of pieces) { const u = g.userData; u.from = u.e; u.to = to; u.dur = dur; u.t = -stretch * (to ? u.delay : maxDelay - u.delay); }
+}
 const B0 = brainBox.clone().translate(root.position);      // the assembled brain, in world space
 const AV = A.map((a) => toV(a.centre));                    // each area's centre, in the root's space
+AV.forEach((v, r) => { const d = v.clone().sub(C).normalize(); dirData.set([d.x, d.y, d.z, 0], (r + 1) * 4); }); dirTex.needsUpdate = true;
 
 //  ── a soft shadow under the brain: it follows the explode, and fades as the camera goes down to its level ──
 let yA = Infinity, yE = Infinity;
@@ -697,11 +713,13 @@ shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = -1; scene.add(shadow);
 const SEG = 20;
 //  Each line segment is a ribbon two triangles wide, turned to face the screen: WebGL draws plain lines 1 px wide.
 const arcMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 14.0 * renderer.getPixelRatio() } },
+  uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 14.0 * renderer.getPixelRatio() },
+    uGrow: { value: 99 }, uStep: { value: 0.2 } },
   vertexShader: `attribute vec3 other; attribute float side; attribute float endp; attribute float along; attribute vec4 col;
-    uniform vec2 uRes; uniform float uWidth; varying float vAlong; varying float vSide; varying vec4 vCol;
+    attribute float seg; attribute float t0;
+    uniform vec2 uRes; uniform float uWidth; varying float vAlong; varying float vSide; varying vec4 vCol; varying float vSeg; varying float vT0;
     void main() {
-      vAlong = along; vSide = side; vCol = col;
+      vAlong = along; vSide = side; vCol = col; vSeg = seg; vT0 = t0;
       vec4 pa = projectionMatrix * modelViewMatrix * vec4(position, 1.0), pb = projectionMatrix * modelViewMatrix * vec4(other, 1.0);
       vec2 d = (pb.xy / pb.w - pa.xy / pa.w) * uRes;
       vec2 n = length(d) > 1e-6 ? normalize(vec2(-d.y, d.x)) : vec2(0.0, 1.0);
@@ -711,8 +729,11 @@ const arcMat = new THREE.ShaderMaterial({
     }`,
   //  The ribbon is 14 px wide: the line is its thin, light core; the flow is a comet in a deep shade of the network's
   //  colour (white would vanish on the light stage), edged in white so it reads over any area colour.
-  fragmentShader: `uniform float uTime; uniform float uFade; varying float vAlong; varying float vSide; varying vec4 vCol;
+  //  Drawing in: each line grows from the area it leaves to the area it reaches, one step of the tree after another.
+  fragmentShader: `uniform float uTime; uniform float uFade; uniform float uGrow; uniform float uStep; varying float vAlong; varying float vSide; varying vec4 vCol;
+    varying float vSeg; varying float vT0;
     void main() {
+      if (vSeg > clamp((uGrow - vT0) / uStep, 0.0, 1.0)) discard;
       float w = abs(vSide), q = fract(uTime * 0.32 - vAlong);
       float tail = exp(-q * 4.0), nose = sqrt(clamp(q / 0.05, 0.0, 1.0)), r = (0.25 + 0.45 * tail) * nose;
       float core = 1.0 - smoothstep(0.13, 0.2, w);
@@ -727,14 +748,14 @@ const arcMat = new THREE.ShaderMaterial({
     }`,
   transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
 const dotMat = new THREE.ShaderMaterial({
-  uniforms: { uFade: arcMat.uniforms.uFade, uPx: { value: renderer.getPixelRatio() } },
-  vertexShader: `attribute vec4 col; uniform float uPx; varying vec4 vCol;
-    void main() { vCol = col; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 12.0 * uPx; }`,
-  fragmentShader: `uniform float uFade; varying vec4 vCol;
+  uniforms: { uFade: arcMat.uniforms.uFade, uGrow: arcMat.uniforms.uGrow, uPx: { value: renderer.getPixelRatio() } },
+  vertexShader: `attribute vec4 col; attribute float at; uniform float uPx; uniform float uGrow; varying vec4 vCol; varying float vOn;
+    void main() { vCol = col; vOn = smoothstep(at, at + 0.15, uGrow); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 12.0 * uPx; }`,
+  fragmentShader: `uniform float uFade; varying vec4 vCol; varying float vOn;
     void main() {
       float d = length(gl_PointCoord - 0.5);
-      if (d > 0.5) discard;
-      gl_FragColor = vec4(d > 0.42 ? vCol.rgb * 0.7 : d > 0.28 ? vec3(1.0) : vCol.rgb, uFade * smoothstep(0.5, 0.45, d));
+      if (d > 0.5 || vOn < 0.01) discard;
+      gl_FragColor = vec4(d > 0.42 ? vCol.rgb * 0.7 : d > 0.28 ? vec3(1.0) : vCol.rgb, vOn * uFade * smoothstep(0.5, 0.45, d));
       #include <colorspace_fragment>
     }`,
   transparent: true, depthTest: false, depthWrite: false });
@@ -742,7 +763,8 @@ const arcGeo = new THREE.BufferGeometry(), dotGeo = new THREE.BufferGeometry();
 const arcs = new THREE.Mesh(arcGeo, arcMat), dots = new THREE.Points(dotGeo, dotMat);
 arcs.frustumCulled = dots.frustumCulled = false; arcs.renderOrder = 6; dots.renderOrder = 7;
 root.add(arcs, dots);
-let arcEdges = [], arcNodes = [], arcKey = "";
+let arcEdges = [], arcNodes = [], arcKey = "", arcGrow = 99;
+const arcReach = new Map();          // when the drawing-in line reaches each area, in seconds
 const areaShown = (r) => (S.hemi === "both" || A[r].side === S.hemi || A[r].side === "M") && (!piecesOf[r][0] || pieceVisible(piecesOf[r][0].userData.P));
 function arcSets() {
   if (!S.arcs || !S.sel) return [];
@@ -754,20 +776,27 @@ function arcSets() {
 function rebuildArcs() {
   const sets = arcSets(), key = JSON.stringify(sets);
   if (key === arcKey) return;
-  arcKey = key; arcEdges = []; arcNodes = [];
+  arcKey = key; arcEdges = []; arcNodes = []; arcReach.clear();
+  const depth = new Map();
   for (const [ids, colour] of sets) {
     if (!ids.length) continue;
+    depth.set(ids[0], 0);
     //  deepened towards Carto's type colour, so a pale network still reads as a line on the white stage
     const c = new THREE.Color(colour).lerp(new THREE.Color("#25224C"), 0.3), inT = [ids[0]], rest = new Set(ids.slice(1));
     while (rest.size) {           // Prim: the shortest tree through the centres
       let best = null;
       for (const u of inT) for (const v of rest) { const d = AV[u].distanceToSquared(AV[v]); if (!best || d < best[2]) best = [u, v, d]; }
-      arcEdges.push([best[0], best[1], c]); inT.push(best[1]); rest.delete(best[1]);
+      arcEdges.push([best[0], best[1], c]); inT.push(best[1]); rest.delete(best[1]); depth.set(best[1], depth.get(best[0]) + 1);
     }
     ids.forEach((r) => arcNodes.push([r, c]));
   }
   const ns = arcEdges.length * SEG, nv = ns * 4;      // four corners per segment: (start, end) x (one side, the other)
   const along = new Float32Array(nv), col = new Float32Array(nv * 4), side = new Float32Array(nv), endp = new Float32Array(nv);
+  const seg = new Float32Array(nv), t0 = new Float32Array(nv);
+  //  one step of the tree per tick, the whole network drawn in about 1.4 s however deep its tree
+  const step = Math.min(0.22, 1.4 / Math.max(1, ...depth.values()));
+  arcMat.uniforms.uStep.value = step; arcGrow = CALM ? 99 : 0;
+  arcNodes.forEach(([r]) => arcReach.set(r, (depth.get(r) ?? 0) * step));
   const index = new Uint32Array(ns * 6);
   arcEdges.forEach(([u, v, c], e) => {
     const phase = ((u * 37 + v * 11) % 97) / 97;
@@ -776,6 +805,7 @@ function rebuildArcs() {
       for (let j = 0; j < 4; j++) {
         const k = g * 4 + j, end = j >> 1;
         along[k] = phase + (s + end) / SEG; side[k] = j & 1 ? 1 : -1; endp[k] = end;
+        seg[k] = (s + end) / SEG; t0[k] = depth.get(u) * step;
         col.set([c.r, c.g, c.b, 0.95], k * 4);
       }
       index.set([g * 4, g * 4 + 1, g * 4 + 2, g * 4 + 1, g * 4 + 3, g * 4 + 2], g * 6);
@@ -787,11 +817,14 @@ function rebuildArcs() {
   arcGeo.setAttribute("side", new THREE.BufferAttribute(side, 1));
   arcGeo.setAttribute("endp", new THREE.BufferAttribute(endp, 1));
   arcGeo.setAttribute("col", new THREE.BufferAttribute(col, 4));
+  arcGeo.setAttribute("seg", new THREE.BufferAttribute(seg, 1));
+  arcGeo.setAttribute("t0", new THREE.BufferAttribute(t0, 1));
   arcGeo.setIndex(new THREE.BufferAttribute(index, 1));
   const dcol = new Float32Array(arcNodes.length * 4);
   arcNodes.forEach(([, c], k) => dcol.set([c.r, c.g, c.b, 1], k * 4));
   dotGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(arcNodes.length * 3), 3).setUsage(THREE.DynamicDrawUsage));
   dotGeo.setAttribute("col", new THREE.BufferAttribute(dcol, 4));
+  dotGeo.setAttribute("at", new THREE.BufferAttribute(new Float32Array(arcNodes.map(([r]) => arcReach.get(r))), 1));
   arcMat.uniforms.uFade.value = 0;
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), _q = new THREE.Vector3();
@@ -823,7 +856,13 @@ const S = { colour: "regions", sel: null, hover: -1, explode: false, names: fals
 //  Compare: the first network, the second, the areas both hold (Carto's primary, an orange apart from it, Carto's purple).
 const CMP = { a: "#2E61DB", b: "#F08A3C", both: "#9732C2" };
 let TOUR = null;
-let explodeT = 0, explodeV = 0, springK = 40;   // spring-driven 0..1; the opening assembles on a softer spring
+let explodeT = 0, explodeV = 0, springK = 40;
+//  Lighting in turn: an area newly part of the choice waits as glass, then lights (wait, the target it will take);
+//  a flash is a glow that rises and falls once or twice (seconds into it, how many).
+const wait = new Float32Array(A.length), pend = A.map(() => null);
+const flashT = new Float32Array(A.length).fill(1e9), flashN = new Float32Array(A.length);
+let wasIn = new Uint8Array(A.length);
+function flashArea(r, n, after = 0) { if (!CALM) { flashT[r] = -after; flashN[r] = n; } }   // spring-driven 0..1; the opening assembles on a softer spring
 
 function members(sel) {
   if (!sel) return null;
@@ -880,14 +919,16 @@ function lightScores(q) {
   return { sc, max: Math.max(...sc), n: sc.filter((x) => x > 0).length, nets: nets.size, byOwn };
 }
 function refresh() {
-  const set = members(S.sel);
+  for (let r = 0; r < A.length; r++) { wait[r] = 0; if (pend[r]) { pend[r] = null; } }
+  const set = members(S.sel), isIn = new Uint8Array(A.length);
   const L = (S.light = S.sel ? null : lightScores(S.q));
   const lit = L && L.max > 0;
   //  Focus: with a group chosen, or a deep area chosen, the rest becomes a faint ghost so the choice shows through.
   const deepSel = S.sel && S.sel.t === "area" && A[S.sel.id].kind !== "cortex";
   const ghostOthers = (!!set && (S.sel.t !== "area" || deepSel || S.focus)) || lit;
   A.forEach((a, r) => {
-    const inSet = set ? set.has(r) : lit && L.sc[r] > 0, sideOk = S.hemi === "both" || a.side === S.hemi || a.side === "M";
+    const inSet = set ? set.has(r) : lit && L.sc[r] > 0; isIn[r] = inSet ? 1 : 0;
+    const sideOk = S.hemi === "both" || a.side === S.hemi || a.side === "M";
     const cortex = a.kind === "cortex";
     let al = sideOk ? (cortex ? S.opacity : 1) : 0;
     if (al && ghostOthers && !inSet) al = Math.min(al, cortex ? 0.1 : 0.15);
@@ -903,7 +944,27 @@ function refresh() {
     t.c.set(TISSUE[P.kind]); t.a = P.kind === "hemi" ? S.opacity : 1;
     if (ghostOthers) { ghost(t.c); t.a = Math.min(t.a, P.kind === "hemi" ? 0.08 : 0.12); }
   }
-  rebuildArcs(); legend(); writeHash(); caption(); namesDirty = true;
+  rebuildArcs();
+  //  The areas that just joined the choice light one after another, under a second in all: along the lines as they
+  //  draw in, the strongest first for a search, otherwise from left to right on the screen.
+  const fresh = A.map((a, r) => r).filter((r) => isIn[r] && !wasIn[r] && tgt[r].a > 0.01);
+  if (!CALM && ghostOthers && fresh.length > 1) {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const at = new Map();
+    if (arcReach.size) fresh.forEach((r) => at.set(r, arcReach.get(r) ?? 0));
+    else {
+      const key = lit ? (r) => -L.sc[r] * 1e4 - A[r].volume / 1e6 : (r) => AV[r].dot(right);
+      [...fresh].sort((p, q) => key(p) - key(q)).forEach((r, k, xs) => at.set(r, (0.9 * k) / Math.max(1, xs.length - 1)));
+    }
+    for (const r of fresh) {
+      const t = at.get(r); if (t < 0.02) continue;
+      const cortex = A[r].kind === "cortex";
+      pend[r] = { c: tgt[r].c.clone(), a: tgt[r].a, lift: tgt[r].lift }; wait[r] = t;
+      ghost(tgt[r].c); tgt[r].a = Math.min(tgt[r].a, cortex ? 0.1 : 0.15); tgt[r].lift = 0;
+    }
+  }
+  wasIn = isIn;
+  legend(); writeHash(); caption(); namesDirty = true;
 }
 
 //  ── sidebar ──
@@ -1093,6 +1154,11 @@ function select(sel) {
   if (sel && (sel.t === "net" || sel.t === "cmp") && S.tab !== "networks") { S.tab = "networks"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "networks")); }
   if (sel && sel.t === "div" && S.tab !== "anatomy") { S.tab = "anatomy"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "anatomy")); }
   renderSide(); refresh();
+  if (sel && sel.t === "area") flashArea(sel.id, 1);
+  if (sel && sel.t === "cmp") {
+    const ib = new Set(netById[sel.b].areas);
+    netById[sel.a].areas.filter((x) => ib.has(x)).map((x) => areaIdx[x]).filter((r) => r !== undefined).forEach((r) => flashArea(r, 2, wait[r] + 0.25));
+  }
 }
 function action(a) {
   const i = S.sel.id;
@@ -1136,7 +1202,7 @@ function regionAt(hit) {
   return { grp, r };
 }
 //  judged by where each fade is going, so names laid out mid-fade never land on areas that are fading away
-function shown(grp, r) { return grp.visible && (r >= 0 ? tgt[r].a > 0.5 : grp.userData.tissueT.a > 0.5); }
+function shown(grp, r) { return grp.visible && (r >= 0 ? (pend[r] ?? tgt[r]).a > 0.5 : grp.userData.tissueT.a > 0.5); }
 function castAt(x, y) {
   ndc.set(x, y); ray.setFromCamera(ndc, camera);
   for (const h of ray.intersectObjects(pickables, false)) {
@@ -1214,8 +1280,10 @@ $("#cArcs").onchange = (e) => { S.arcs = e.target.checked; refresh(); };
 
 //  ── cut through ──
 const CUTVIEW = { cor: [-0.55, 0.35, -1], axi: [-0.35, 1, -0.45], sag: [-1, 0.3, -0.25] };
-function applyCut() {
-  const on = S.cut.axis !== "off", t = S.cut.at, lerp = (a, b) => a + (b - a) * t;
+//  Turning the cut on sweeps the plane in from the brain's edge to where it is set, under a second.
+let cutSweep = null;
+function applyCut(at = S.cut.at) {
+  const on = S.cut.axis !== "off", t = at, lerp = (a, b) => a + (b - a) * t;
   if (!on) cutPlane.set(new THREE.Vector3(0, 0, 1), 1e5);
   else if (S.cut.axis === "cor") cutPlane.set(new THREE.Vector3(0, 0, 1), -lerp(B0.min.z, B0.max.z));      // the front goes first
   else if (S.cut.axis === "axi") cutPlane.set(new THREE.Vector3(0, -1, 0), lerp(B0.max.y, B0.min.y));      // the top goes first
@@ -1228,10 +1296,11 @@ function applyCut() {
 }
 $$("#cutAxis button").forEach((b) => b.onclick = () => {
   S.cut.axis = b.dataset.x; $$("#cutAxis button").forEach((x) => x.classList.toggle("on", x === b));
-  $("#rCut").disabled = S.cut.axis === "off"; applyCut();
+  $("#rCut").disabled = S.cut.axis === "off";
+  cutSweep = S.cut.axis !== "off" && !CALM ? { t: 0 } : null; applyCut(cutSweep ? 0 : S.cut.at);
   if (S.cut.axis !== "off") { stopSpin(); clearView(); flyTo(new THREE.Vector3(), CUTVIEW[S.cut.axis], fitDist()); }
 });
-$("#rCut").oninput = (e) => { S.cut.at = e.target.value / 100; applyCut(); };
+$("#rCut").oninput = (e) => { S.cut.at = e.target.value / 100; cutSweep = null; applyCut(); };
 
 //  ── guided tours: built from Carto's own texts, nothing written here about the brain ──
 //  A network's tour talks about that network only: every sentence naming another network (its name in any case, or
@@ -1358,7 +1427,7 @@ $("#bExplode").onclick = () => setExplode(!S.explode);
 $("#bNames").onclick = () => setNames(!S.names);
 function setExplode(on) {
   if (S.explode === on) return;
-  S.explode = on; springK = 40; $("#bExplode").classList.toggle("on", on); $("#cExplode").checked = on;
+  S.explode = on; springK = 40; wave(on ? 1 : 0, 0.8); $("#bExplode").classList.toggle("on", on); $("#cExplode").checked = on;
   const d = camera.position.distanceTo(controls.target);
   if (!fly) flyTo(controls.target.clone(), null, on ? d * 1.35 : d / 1.35);
   writeHash(); namesDirty = true;
@@ -1511,21 +1580,27 @@ function frame() {
   explodeV += (k * (target - explodeT) - c * explodeV) * dt; explodeT += explodeV * dt;
   if (Math.abs(target - explodeT) < 1e-4 && Math.abs(explodeV) < 1e-4) { explodeT = target; explodeV = 0; springK = 40; }
   const f = 1 - Math.exp(-dt * 9);
-  let dirty = false;
+  let dirty = false, moving = false;
+  arcGrow += dt; arcMat.uniforms.uGrow.value = CALM ? 99 : arcGrow;
   for (let r = 0; r < A.length; r++) {
+    if (wait[r] > 0 && (wait[r] -= dt) <= 0 && pend[r]) { const p = pend[r]; tgt[r].c.copy(p.c); tgt[r].a = p.a; tgt[r].lift = p.lift; pend[r] = null; namesDirty = true; }
     const c = cur[r], t = tgt[r];
     const before = c.a + c.lift + c.hov + c.c.r + c.c.g + c.c.b;
     c.a += (t.a - c.a) * f; c.lift += (t.lift - c.lift) * f; c.hov += (t.hov - c.hov) * Math.min(1, f * 2); c.c.lerp(t.c, f);
-    const pulse = r === (S.sel && S.sel.t === "area" ? S.sel.id : -1) ? 0.18 * Math.sin(time * 3) : 0;
+    const pulse = !CALM && r === (S.sel && S.sel.t === "area" ? S.sel.id : -1) ? 0.18 * Math.sin(time * 3) : 0;
+    let fl = 0;
+    if (flashT[r] < 1e8) { flashT[r] += dt; if (flashT[r] >= flashN[r] * 0.55) flashT[r] = 1e9; else if (flashT[r] > 0) fl = Math.sin(Math.PI * (flashT[r] % 0.55) / 0.55) ** 2; }
     const o = (r + 1) * 4;
     stateData[o] = c.c.r; stateData[o + 1] = c.c.g; stateData[o + 2] = c.c.b; stateData[o + 3] = c.a;
     fxData[o] = c.lift * (1 + pulse); fxData[o + 1] = c.hov;
+    if (fl || fxData[o + 2]) { fxData[o + 2] = fl; dirty = true; }
     if (Math.abs(before - (c.a + c.lift + c.hov + c.c.r + c.c.g + c.c.b)) > 1e-5 || pulse) dirty = true;
   }
   if (dirty) { stateTex.needsUpdate = true; fxTex.needsUpdate = true; }
   for (const grp of pieces) {
-    const u = grp.userData, e = Math.min(1, Math.max(0, (explodeT - u.delay) / (1 - u.delay)));
-    grp.position.copy(u.off).multiplyScalar(ease(e));
+    const u = grp.userData;
+    if (u.t < u.dur) { u.t += dt; const q = Math.min(1, Math.max(0, u.t / u.dur)); u.e = u.from + (u.to - u.from) * ease(q); moving = true; }
+    grp.position.copy(u.off).multiplyScalar(u.e);
     u.tissue.a += (u.tissueT.a - u.tissue.a) * f; u.tissue.c.lerp(u.tissueT.c, f);
     for (const m of [u.solid.material, u.glass.material]) m.userData.own.uTissue.value.set(u.tissue.c.r, u.tissue.c.g, u.tissue.c.b, u.tissue.a);
     u.fade = (u.fade ?? 1) + ((u.visible ? 1 : 0) - (u.fade ?? 1)) * f;
@@ -1542,13 +1617,14 @@ function frame() {
   shadow.position.y = yA + (yE - yA) * ease(Math.min(1, Math.max(0, explodeT)));
   const elev = (camera.position.y - shadow.position.y) / Math.max(1, camera.position.distanceTo(controls.target));
   shadow.material.opacity = Math.min(1, Math.max(0, (elev - 0.12) * 2.5));
-  arcMat.uniforms.uTime.value = time;
+  arcMat.uniforms.uTime.value = CALM ? 0 : time;
+  if (cutSweep) { cutSweep.t = Math.min(1, cutSweep.t + dt / 0.9); applyCut(S.cut.at * ease(cutSweep.t)); if (cutSweep.t >= 1) cutSweep = null; }
   arcMat.uniforms.uFade.value += ((arcEdges.length ? 1 : 0) - arcMat.uniforms.uFade.value) * f;
   placeArcs();
   controls.update();
   orientation();
   renderer.render(scene, camera);
-  if (namesDirty && !fly && Math.abs(explodeV) < 1e-3 && performance.now() - namesIdle > 120) {
+  if (namesDirty && !fly && !moving && Math.abs(explodeV) < 1e-3 && performance.now() - namesIdle > 120) {
     namesDirty = false; namesIdle = performance.now(); layoutNames(); namesSvg.style.opacity = 1;
   }
   requestAnimationFrame(frame);
@@ -1565,9 +1641,10 @@ refresh();
 if (start.explode) setExplode(true);
 if (start.names) setNames(true);
 if (start.view) setView(start.view);
-if (intro) {
+if (intro && !CALM) {
   //  The opening: the pieces come together from the exploded view while the camera glides in.
   explodeT = 1; springK = 7;
+  pieces.forEach((g) => g.userData.e = 1); wave(0, 1.9, 1.8);
   camera.position.set(-0.95, 0.55, 0.15).normalize().multiplyScalar(fitDist() * 1.9);
   flyTo(new THREE.Vector3(), HOME, fitDist(), 2.6);
   renderer.domElement.style.opacity = 0;
@@ -1576,7 +1653,7 @@ if (intro) {
 $("#loading").remove();
 frame();
 //  test handle for scripted checks: only on an address with ?debug, so the shared page gives the console nothing
-if (new URLSearchParams(location.search).has("debug")) window.__brain = { outsideShare, THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
+if (new URLSearchParams(location.search).has("debug")) window.__brain = { outsideShare, THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length, waiting: () => [...wait].filter((x) => x > 0).length, flashing: () => [...flashT].filter((x) => x < 1e8).length, CALM, cutPlane, hover, cur, dirData, dirTex };
 </script>
 </body>
 </html>
