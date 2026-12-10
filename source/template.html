@@ -254,6 +254,8 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 /*  Phones and tablets (up to 1000 px, where the desktop top bar no longer fits): the brain on top, the panel as a sheet under it (the grip makes it taller), the colour
     choice on its own scrolling row, the top-bar buttons as icons. */
 #grip { display: none; }
+/*  during a tour the panel shows only what the tour is about: nothing that leads to another network */
+#app:has(#stage.touring) #side .other-nets { display: none; }
 @media (max-width: 1000px) {
   #app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) 38vh; gap: 8px; padding: 0 8px 8px; }
   #app.tall { grid-template-rows: auto minmax(0, 1fr) 72vh; }
@@ -871,7 +873,7 @@ function sheet() {
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
       <div class="acts">${a.kind === "cortex" ? `<button class="act ${S.focus ? "on" : ""}" data-act="focus" title="Fade every other area so this one shows, even on the brain's inner surface (F)">${S.focus ? "✓ Alone" : "Show alone"}</button>` : ""}<button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
       ${a.side !== "M" ? `<button class="act" data-act="twin" title="Go to the same area in the other hemisphere">${a.side === "L" ? "Right side →" : "Left side →"}</button>` : ""}</div>
-      <details open><summary>Functional networks<span class="c">${nets.length}</span></summary><div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.name)}</button>`).join("") || "None of Carto's networks holds this area."}</div></details>
+      <details open class="other-nets"><summary>Functional networks<span class="c">${nets.length}</span></summary><div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.name)}</button>`).join("") || "None of Carto's networks holds this area."}</div></details>
       ${a.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${a.subdomains.length}</span></summary><div>${chips(a.subdomains)}</div></details>` : ""}
       <details><summary>Atlas record</summary><div class="kv" style="margin:0"><span>AAL name</span><span>${esc(a.name)}</span><span>Short</span><span>${esc(a.short)}</span><span>Kind</span><span>${esc(a.kind)}</span></div></details></div>`;
   }
@@ -883,11 +885,11 @@ function sheet() {
     return crumb([esc(n.abbr)]) + `<div class="sheet">
       <h1>${esc(n.name)}</h1><span class="tag" style="background:${c}22;color:${c}">${esc(n.tag)}</span>
       <p>${esc(n.text)}</p>
-      <div class="acts"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
+      <div class="acts other-nets"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
       <details open><summary>What it does<span class="c">${n.functions.length}</span></summary><div>${chips(n.functions)}</div></details>
       <details open><summary>Where it sits<span class="c">${ids.length} areas</span></summary><div>${bars(Object.entries(byDiv).sort((p, q) => q[1] - p[1]), (k) => divColour[k], "data-div")}</div></details>
       <details><summary>Its areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
-      ${over.length ? `<details><summary>Shares areas with<span class="c">${over.length}</span></summary><div>${bars(over, (k) => netColour[k], "data-net")}</div></details>` : ""}
+      ${over.length ? `<details class="other-nets"><summary>Shares areas with<span class="c">${over.length}</span></summary><div>${bars(over, (k) => netColour[k], "data-net")}</div></details>` : ""}
       ${n.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${n.subdomains.length}</span></summary><div>${chips(n.subdomains)}</div></details>` : ""}</div>`;
   }
   const d = s.id, ids = A.map((a, i) => i).filter((i) => A[i].division === d);
@@ -1100,9 +1102,9 @@ function tourOfNet(id) {
     stops.push({ kick: `${g.length > 1 ? "Both sides" : SIDE[a.side]} · ${a.division}`, title: label(a), text: brief(a.text, 2) || `One of the ${n.name}'s areas.`,
       sel: { t: "set", ids: g, name: label(a), text: a.text }, cam: [p, outward(p), 320] });
   }
-  const over = NETS.filter((o) => o.id !== id).map((o) => [o, o.areas.filter((x) => n.areas.includes(x)).length]).sort((p, q) => q[1] - p[1])[0];
+  //  the tour stays on this one network: no other network is named in it
   stops.push({ kick: "Your turn", title: `${n.abbr}: ${ids.length} areas`, sel: { t: "net", id }, cam: [ORIGIN(), HOME, null],
-    text: `Those were its ${top.length} largest areas.${over && over[1] ? ` It shares the most areas, ${over[1]}, with the ${over[0].name}: compare the two from its page on the left.` : ""} Choose any area on the brain or on the left to read about it.` });
+    text: `Those were its ${top.length} largest areas. Choose any area on the brain or on the left to read about it.` });
   return { name: n.name, stops };
 }
 function tourOfDivisions() {
