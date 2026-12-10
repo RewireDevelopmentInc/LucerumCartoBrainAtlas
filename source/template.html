@@ -318,10 +318,10 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 <div id="app">
   <header id="bar">
     <div id="logo"><img class="mark" src="__CARTO_ICON__" alt=""><div class="word"><span class="lettering"><img class="light" src="__CARTO_LOGO__" alt="LucerumCarto"><img class="dark" src="__CARTO_LOGO_DARK__" alt="LucerumCarto"></span><b>Brain Atlas</b></div></div>
-    <div class="pill" id="colour"><span>Colour</span><button data-c="regions" class="on">Area colours</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
+    <div class="pill" id="colour"><span>Color</span><button data-c="regions" class="on">Area colors</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
     <div class="grow"></div>
     <button class="tbtn" id="bExplode" title="Exploded view (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Explode <kbd>E</kbd></button>
-    <button class="tbtn" id="bNames" title="Names on the brain (N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h7M4 17h12"/><circle cx="19" cy="7" r="1.6"/></svg>Names <kbd>N</kbd></button>
+    <button class="tbtn" id="bNames" title="Labels on the brain (L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h7M4 17h12"/><circle cx="19" cy="7" r="1.6"/></svg>Labels <kbd>L</kbd></button>
     <button class="tbtn" id="bTours" title="Guided tours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></svg>Tours</button>
     <button class="tbtn" id="bPresent" title="Presentation mode (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>Present <kbd>P</kbd></button>
     <button class="tbtn" id="bShot" title="Save image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></button>
@@ -341,7 +341,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
     <h4>LucerumCarto Brain Atlas</h4>
     <p>© 2026 Lucerum, Inc. All rights reserved.</p>
     <p>Anatomy: the ICBM152 template brain and the AAL atlas, as Carto uses them.</p>
-    <p>Built with three.js and three-mesh-bvh (MIT licence) and the Poppins font (SIL Open Font Licence); their notices are in this page's source.</p>
+    <p>Built with three.js and three-mesh-bvh (MIT License) and the Poppins font (SIL Open Font License); their notices are in this page's source.</p>
   </div>
   <main id="stage">
     <div id="loading">Loading the brain…</div>
@@ -349,7 +349,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
     <div id="overlay">
       <div class="ori" id="oT"></div><div class="ori" id="oB"></div><div class="ori" id="oL"></div><div class="ori" id="oR"></div>
     </div>
-    <div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to centre</div>
+    <div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to center</div>
     <div id="compass">
       <span></span><button data-v="superior" title="From above">S</button><span></span>
       <button data-v="left" title="From the left">L</button><button data-v="anterior" title="From the front">A</button><button data-v="right" title="From the right">R</button>
@@ -367,7 +367,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
       <label><span><input type="checkbox" id="cStem" checked>Brainstem</span></label>
       <h4 style="margin-top:10px">View aids</h4>
       <label><span><input type="checkbox" id="cExplode">Exploded view</span><kbd>E</kbd></label>
-      <label><span><input type="checkbox" id="cNames">Names on the brain</span><kbd>N</kbd></label>
+      <label><span><input type="checkbox" id="cNames">Labels on the brain</span><kbd>L</kbd></label>
       <label><span><input type="checkbox" id="cSpin">Turn slowly</span></label>
       <label><span><input type="checkbox" id="cArcs" checked>Network lines</span></label>
       <h4 style="margin-top:10px">Cut through</h4>
@@ -895,7 +895,7 @@ function renderSide() {
       if (ids.length) h += `<div class="sec">Front</div>` + ids.map((i) => areaRow(i)).join("") + `<div class="sec">Back</div>`;
     } else {
       ids.sort((x, y) => A[y].volume - A[x].volume || byName(x, y));
-      if (ids.length) h += `<div class="sec">Largest first · cm³ in the template</div>` + ids.map((i) => areaRow(i, `${A[i].short} · ${(A[i].volume / 1000).toFixed(1)}`)).join("");
+      if (ids.length) h += `<div class="sec">Largest first · mm³ in the template</div>` + ids.map((i) => areaRow(i, `${A[i].short} · ${A[i].volume.toLocaleString("en-US")}`)).join("");
     }
   } else {
     const order = S.sort.networks === "size" ? [...NETS].sort((x, y) => y.areas.length - x.areas.length || x.name.localeCompare(y.name))
@@ -942,7 +942,7 @@ function sheet() {
       <h1>${esc(na.abbr)} and ${esc(nb.abbr)}</h1><div class="sub">${esc(na.name)} and ${esc(nb.name)}</div>
       <div class="kv" style="grid-template-columns:auto 1fr"><span>${swi(CMP.both)}Both</span><span>${both.length} areas</span>
         <span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span>${oa.length} areas</span><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span>${ob.length} areas</span></div>
-      <div class="acts"><button class="act on" data-act="uncmp" title="Back to the ${esc(na.name)} on its own">← Back to ${esc(na.abbr)}</button><button class="act" data-act="swap">⇄ Swap</button><button class="act" data-act="clear" title="Close both networks">✕ Stop comparing</button></div>
+      <div class="acts"><button class="act on" data-act="uncmp" title="Back to the ${esc(na.name)} on its own">← Back to ${esc(na.abbr)}</button><button class="act" data-act="clear" title="Close both networks">✕ Stop comparing</button></div>
       <details open><summary><span>${swi(CMP.both)}Shared</span><span class="c">${both.length}</span></summary><div>${rows(both)}</div></details>
       <details><summary><span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span class="c">${oa.length}</span></summary><div>${rows(oa)}</div></details>
       <details><summary><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span class="c">${ob.length}</span></summary><div>${rows(ob)}</div></details></div>`;
@@ -952,7 +952,7 @@ function sheet() {
     return crumb([`<button data-div="${esc(a.division)}">${esc(a.division)}</button>`]) + `<div class="sheet">
       <h1>${esc(a.anatomy || a.name)}</h1><div class="sub">${SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.short)}</div>
       <div class="kv"><span>Division</span><span>${esc(a.division)}</span><span>Networks</span><span>${nets.length ? nets.map((n) => esc(n.abbr)).join(", ") : "None"}</span>
-      <span>Volume</span><span>${(a.volume / 1000).toFixed(1)} cm³ in the template</span><span>Centre</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
+      <span>Volume</span><span>${a.volume.toLocaleString("en-US")} mm³ in the template</span><span>Center</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
       <div class="acts">${a.kind === "cortex" ? `<button class="act ${S.focus ? "on" : ""}" data-act="focus" title="Fade every other area so this one shows, even on the brain's inner surface (F)">${S.focus ? "✓ Alone" : "Show alone"}</button>` : ""}<button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
       ${a.side !== "M" ? `<button class="act" data-act="twin" title="Go to the same area in the other hemisphere">${a.side === "L" ? "Right side →" : "Left side →"}</button>` : ""}</div>
@@ -970,8 +970,8 @@ function sheet() {
       <p>${esc(TOUR && TOUR.net === n.id ? onlyThis(n.text, n.id) : n.text)}</p>
       <div class="acts other-nets"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
       <details open><summary>What it does<span class="c">${n.functions.length}</span></summary><div>${chips(n.functions)}</div></details>
-      <details open><summary>Where it sits<span class="c">${ids.length} areas</span></summary><div>${bars(Object.entries(byDiv).sort((p, q) => q[1] - p[1]), (k) => divColour[k], "data-div")}</div></details>
-      <details><summary>Its areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
+      <details open><summary>Divisions<span class="c">${ids.length} areas</span></summary><div>${bars(Object.entries(byDiv).sort((p, q) => q[1] - p[1]), (k) => divColour[k], "data-div")}</div></details>
+      <details><summary>Areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
       ${over.length ? `<details class="other-nets"><summary>Shares areas with<span class="c">${over.length}</span></summary><div>${bars(over, (k) => netColour[k], "data-net")}</div></details>` : ""}
       ${n.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${n.subdomains.length}</span></summary><div>${chips(n.subdomains)}</div></details>` : ""}</div>`;
   }
@@ -1041,7 +1041,6 @@ function action(a) {
   if (a === "focus") { S.focus = !S.focus; renderSide(); refresh(); }
   if (a === "centre") centreOn(i);
   if (a === "tour") startTour(tourOfNet(S.sel.id));
-  if (a === "swap") select({ t: "cmp", a: S.sel.b, b: S.sel.a });
   if (a === "uncmp") select({ t: "net", id: S.sel.a });
   if (a === "clear") select(null);
   if (a === "twin") { const n = A[i].name, t = n.slice(0, -2) + (n.endsWith("-L") ? "-R" : "-L"); if (t in areaIdx) select({ t: "area", id: areaIdx[t] }); }
@@ -1226,7 +1225,7 @@ function tourOfDivisions() {
     ids.forEach((i) => { c.addScaledVector(areaWorld(i), A[i].volume); w += A[i].volume; }); c.divideScalar(w);
     const kinds = [...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ").toLowerCase();
     stops.push({ kick: `${ids.length} areas · ${kinds}`, title: d, colour: "divisions", sel: { t: "div", id: d }, cam: [ORIGIN(), outward(c), null],
-      text: `The largest: ${names.join(", ")}.${nets.length ? ` The networks holding the most of its areas: ${nets.join(" and ")}.` : ""}` });
+      text: `The largest: ${names.join(", ")}.${nets.length ? ` The networks that hold the most of its areas are the ${nets.join(" and the ")}.` : ""}` });
   }
   return { name: "The brain's divisions", stops };
 }
@@ -1333,7 +1332,7 @@ addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" && e.target.type !== "checkbox") return;
   const k = e.key.toLowerCase();
   if (k === "e") setExplode(!S.explode);
-  else if (k === "n") setNames(!S.names);
+  else if (k === "l" || k === "n") setNames(!S.names);
   else if (k === "c") { $("#cCortex").checked = !$("#cCortex").checked; S.show.cortex = $("#cCortex").checked; refresh(); }
   else if (k === "f" && S.sel && S.sel.t === "area") action("focus");
   else if (k === "t") $("#bTheme").click();
