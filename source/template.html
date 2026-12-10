@@ -226,6 +226,49 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #app.present #tip { font-size: 15px; max-width: 380px; }
 #app.present #tip b { font-size: 17px; }
 #app.present #legend { font-size: 14px; }
+/*  Phones and tablets (up to 1000 px, where the desktop top bar no longer fits): the brain on top, the panel as a sheet under it (the grip makes it taller), the colour
+    choice on its own scrolling row, the top-bar buttons as icons. */
+#grip { display: none; }
+@media (max-width: 1000px) {
+  #app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) 38vh; gap: 8px; padding: 0 8px 8px; }
+  #app.tall { grid-template-rows: auto minmax(0, 1fr) 72vh; }
+  #bar { grid-column: 1; grid-row: 1; flex-wrap: wrap; gap: 8px 6px; padding: 8px 0 0; }
+  #stage { grid-row: 2; }
+  #app.present #stage { grid-row: 1; }
+  #app:has(#stage.touring) { grid-template-rows: auto minmax(0, 1fr); }   /* a tour's card says it all: no panel */
+  #app:has(#stage.touring) #side { display: none; }
+  #side { grid-row: 3; }
+  #logo { width: auto; gap: 6px; padding-left: 2px; }
+  #logo .mark { width: 32px; height: 32px; }
+  #logo .lettering { width: 110px; height: 25.6px; }
+  #logo .lettering img { left: -30.1px; width: 140px; height: 25.6px; }
+  #logo b { font-size: 13px; line-height: 16px; }
+  #colour { order: 10; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+  #colour::-webkit-scrollbar { display: none; }
+  #colour > span { display: none; }
+  #colour button { flex: 1; padding: 5px 10px; }
+  .tbtn { height: 34px; padding: 0 9px; font-size: 0; gap: 0; }
+  #bShot, #bPresent { display: none; }   /* a phone has its own screenshot, and is too small to present from */
+  #grip { display: flex; justify-content: center; padding: 8px 0 0; flex: none; }
+  #grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--line); background: #C9CCD2; }
+  #tabs { margin-top: 6px; }
+  #hintTop, #scale { display: none; }
+  #compass { top: 8px; right: 8px; grid-template-columns: repeat(3, 26px); }
+  #compass button { width: 26px; height: 26px; }
+  #legend .nt { display: none; }
+  #menu label kbd { display: none; }   /* no keyboard on a phone */
+  #legend { max-width: calc(100% - 110px); left: auto; right: 8px; transform: none; bottom: 8px; padding: 6px 10px; font-size: 10.5px; }
+  #menu { left: 8px; bottom: 52px; width: calc(100% - 16px); max-height: calc(100% - 64px); overflow-y: auto; }
+  #tourMenu { left: 8px; right: 8px; width: auto; }
+  #tourCard { width: calc(100% - 16px); min-width: 0; bottom: 8px; padding: 12px 14px 10px; }
+  #tourCard h3 { font-size: 17px; }
+  .tc-top { flex-direction: column-reverse; gap: 2px; }
+  #tourCard p { max-height: 5.6em; }
+  #caption { left: 10px; top: 46px; width: calc(100% - 20px); padding: 12px 14px; }
+  #caption h3 { font-size: 21px; }
+  #caption p { font-size: 13.5px; }
+}
+
 </style>
 <!--__LICENCES__-->
 <script type="importmap">__IMPORTMAP__</script>
@@ -245,6 +288,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
   </header>
   <div id="tourMenu" class="glass"></div>
   <aside id="side">
+    <button id="grip" aria-label="Make the panel taller or shorter"><i></i></button>
     <nav id="tabs"><button data-tab="anatomy" class="on">Anatomy</button><button data-tab="networks">Networks</button></nav>
     <div id="searchWrap"><input id="search" placeholder="Search areas, networks, functions" autocomplete="off"></div>
     <div id="sortWrap"><span>Sort</span><div id="sort"></div></div>
@@ -972,6 +1016,7 @@ function fitDist() { return (S.explode ? 560 : 420) / Math.min(1, camera.aspect 
 function setView(v) { stopSpin(); flyTo(new THREE.Vector3(), VIEW[v], fitDist()); $$("#compass [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); S.view = v; writeHash(); }
 $$("#compass [data-v]").forEach((b) => b.onclick = () => setView(b.dataset.v));
 const HOME = [-0.8, 0.3, -0.52];
+$("#grip").onclick = () => $("#app").classList.toggle("tall");
 function clearView() { S.view = null; $$("#compass [data-v]").forEach((b) => b.classList.remove("on")); writeHash(); }
 $("#vReset").onclick = () => { clearView(); flyTo(new THREE.Vector3(), HOME, fitDist()); };
 function centreOn(i) {
