@@ -320,7 +320,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 <div id="app">
   <header id="bar">
     <div id="logo"><img class="mark" src="__CARTO_ICON__" alt=""><div class="word"><span class="lettering"><img class="light" src="__CARTO_LOGO__" alt="LucerumCarto"><img class="dark" src="__CARTO_LOGO_DARK__" alt="LucerumCarto"></span><b>Brain Atlas</b></div></div>
-    <div class="pill" id="colour"><span>Color</span><button data-c="regions" class="on">Area colors</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
+    <div class="pill" id="colour"><span>Color</span><button data-c="regions" class="on">By area</button><button data-c="divisions">By division</button><button data-c="networks">By network</button><button data-c="tissue">By tissue</button></div>
     <div class="grow"></div>
     <button class="tbtn" id="bExplode" title="Exploded view (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Explode <kbd>E</kbd></button>
     <button class="tbtn" id="bNames" title="Labels on the brain (L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h7M4 17h12"/><circle cx="19" cy="7" r="1.6"/></svg>Labels <kbd>L</kbd></button>
@@ -1045,7 +1045,7 @@ function describe(st) {
   if (s.t === "set") return s.name;
   return s.id;
 }
-const backBar = () => past.length && !TOUR ? `<button class="backBtn" data-goback="1" title="Back to the view before (browser Back works too)">↶ Back to ${esc(describe(past[past.length - 1]))}</button>` : "";
+const backBar = () => past.length && !TOUR ? `<button class="backBtn" data-goback="1" title="Back to the view before (browser Back works too)">← Back to ${esc(describe(past[past.length - 1]))}</button>` : "";
 function goBack() {
   const st = past.pop(); if (!st) return;
   restoring = true;
