@@ -85,5 +85,7 @@ actions, so the clinician sees the brain large (to look, or to explain it to the
     `history.replaceState` before the page reads it (`atlasdata::pageOpeningOn`), and opens that copy. Checked in
     Safari on a never-opened file: the focus view on Precentral gyrus.
   - Still to test on Windows (BX-106).
+- **Owner, 2026-12-10: the browser stays for 1.3.0.0; the in-app view comes with the move to Qt 6.12 in the next
+  version** (Qt WebView's WebView2 backend arrived in Qt 6.10; Carto is on 6.9.3).
 - In-app view later: Qt 6.12 WebView (WebView2 on Windows, system web view on the Mac), only when WebView2 is found
   (registry `pv` under `EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`); otherwise the browser.
