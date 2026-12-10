@@ -1251,13 +1251,21 @@ function layoutNames() {
     const sx = (q.x * 0.5 + 0.5) * w; minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
   }
   const fit = (txt, room) => { const n = Math.max(6, Math.floor(room / 6.4)); return txt.length > n ? txt.slice(0, n - 1) + "…" : txt; };
+  //  what sits on the stage's top corners (the view compass, the mouse hint, a presentation caption): a column whose
+  //  names would run under one starts below it
+  const sr = stage.getBoundingClientRect();
+  const blocks = ["#compass", "#hintTop", "#caption"].map((q) => $(q)).filter((e) => e && e.offsetParent !== null)
+    .map((e) => { const b = e.getBoundingClientRect(); return { l: b.left - sr.left - 8, r: b.right - sr.left + 8, b: b.bottom - sr.top + 14 }; });
   for (const sideL of [true, false]) {
     const col = top.filter((t) => (t.x < cx) === sideL).sort((p, q) => p.y - q.y);
-    const gap = 22; let last = 40 - gap;
-    col.forEach((t) => { t.ly = Math.max(t.y, last + gap); last = t.ly; });
-    const over = last - (h - 70); if (over > 0) col.forEach((t) => t.ly -= over);
     const lx = sideL ? Math.max(150, minX - 18) : Math.min(w - 150, maxX + 18);
     const room = sideL ? lx - 10 : w - lx - 10;
+    const spanL = sideL ? lx - room : lx, spanR = sideL ? lx : lx + room;
+    const start = Math.max(40, ...blocks.filter((k) => k.l < spanR && k.r > spanL).map((k) => k.b));
+    const end = h - 70, gap = col.length > 1 ? Math.max(14, Math.min(22, (end - start) / (col.length - 1))) : 22;
+    let last = start - gap;
+    col.forEach((t) => { t.ly = Math.max(t.y, last + gap); last = t.ly; });
+    const over = last - end; if (over > 0) col.forEach((t) => t.ly = Math.max(start, t.ly - over));
     for (const t of col) {
       const a = A[t.r], g = document.createElementNS("http://www.w3.org/2000/svg", "g");
       g.innerHTML = `<line x1="${t.x}" y1="${t.y}" x2="${lx + (sideL ? 6 : -6)}" y2="${t.ly}"/><circle cx="${t.x}" cy="${t.y}" r="3"/>`
