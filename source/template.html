@@ -133,6 +133,8 @@ input { font: inherit; }
 .ar .s { color: var(--ink3); font-size: 11.5px; }
 
 /* sheet */
+.backBtn { display: inline-flex; align-items: center; gap: 4px; margin: 10px 8px 0; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--primary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backBtn:hover { border-color: var(--primary75); background: var(--primary10); }
 .crumb { display: flex; align-items: center; gap: 6px; padding: 10px 8px 2px; color: var(--ink3); font-size: 12px; }
 .crumb button:hover { color: var(--primary); }
 .sheet { padding: 4px 8px; }
@@ -864,7 +866,7 @@ function renderSide() {
   const el = $("#scroll");
   $("#sortWrap").style.display = S.sel ? "none" : "";
   renderSort();
-  if (S.sel) { el.innerHTML = sheet(); el.scrollTop = 0; return; }
+  if (S.sel) { el.innerHTML = backBar() + sheet(); el.scrollTop = 0; return; }
   let h = "";
   if (S.tab === "anatomy" && S.sort.anatomy === "groups") {
     const blocks = [["Cortex", (a) => a.kind === "cortex"], ["Deep structures", (a) => a.kind === "subcortical"], ["Cerebellum", (a) => a.kind === "cerebellum"]];
@@ -911,7 +913,7 @@ function renderSide() {
   const note = L && L.max ? `<div class="lit">${L.byOwn
     ? `Lit on the brain: the <b>${L.n} areas</b> whose own description mentions “${esc(S.q)}”${L.nets ? `; brighter when more of the ${L.nets} network${L.nets === 1 ? "" : "s"} linked to it also hold them` : ""}.`
     : `Lit on the brain: <b>${L.n} areas</b> linked to “${esc(S.q)}” by their own text${L.nets ? ` or by ${L.nets} network${L.nets === 1 ? "" : "s"} that hold them` : ""}.`}</div>` : "";
-  el.innerHTML = note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
+  el.innerHTML = backBar() + note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
 }
 function bars(rows, colourOf, attr) {
   const max = Math.max(...rows.map((r) => r[1]));
@@ -984,6 +986,7 @@ function sheet() {
 $("#scroll").addEventListener("click", (e) => {
   const t = e.target;
   const go = t.closest("[data-div]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]"), tog = t.closest("[data-toggle]"), back = t.closest("[data-back]"), act = t.closest("[data-act]");
+  if (t.closest("[data-goback]")) return history.back();
   if (back) return select(null);
   if (act) return action(act.dataset.act);
   if (go) { e.stopPropagation(); return select({ t: "div", id: go.dataset.div }); }
@@ -996,7 +999,7 @@ $("#scroll").addEventListener("mouseover", (e) => { const r = e.target.closest("
 $("#scroll").addEventListener("mouseleave", () => hover(-1));
 $$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); S.sel = null; S.focus = false; renderSide(); refresh(); });
 $("#sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (!b) return; S.sort[S.tab] = b.dataset.sort; renderSide(); $("#scroll").scrollTop = 0; });
-$("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) S.sel = null; renderSide(); refresh(); });
+$("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) { remember(null); S.sel = null; } renderSide(); refresh(); });
 
 //  How much of a cortical area can be seen from outside the brain as it stands now: rays come in along the surface's
 //  own normals at up to 80 of its vertices and count those that reach it first. The medial wall, the insula and the
@@ -1023,7 +1026,36 @@ function outsideShare(r) {
   }
   return tried ? seen / tried : 1;
 }
+//  ── Back: every choice is remembered with its tab and whether its area was shown alone, so "↶ Back" in the panel
+//  and the browser's own Back return to exactly the view before. One browser history entry per choice. ──
+const past = []; let restoring = false, skipHashUntil = 0;
+const sameSel = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+function remember(next, force) {
+  if (restoring || (TOUR && !force) || (!force && sameSel(S.sel, next))) return;
+  past.push({ sel: S.sel, focus: S.focus, tab: S.tab });
+  if (past.length > 60) past.shift();
+  history.pushState({ atlas: past.length }, "");
+}
+function describe(st) {
+  const s = st.sel;
+  if (!s) return `the ${st.tab === "anatomy" ? "Anatomy" : "Networks"} list`;
+  if (s.t === "area") { const a = A[s.id]; return `${label(a)}${a.side === "L" ? ", left" : a.side === "R" ? ", right" : ""}${st.focus ? ", alone" : ""}`; }
+  if (s.t === "net") return netById[s.id].name;
+  if (s.t === "cmp") return `${netById[s.a].abbr} and ${netById[s.b].abbr}`;
+  if (s.t === "set") return s.name;
+  return s.id;
+}
+const backBar = () => past.length && !TOUR ? `<button class="backBtn" data-goback="1" title="Back to the view before (browser Back works too)">↶ Back to ${esc(describe(past[past.length - 1]))}</button>` : "";
+function goBack() {
+  const st = past.pop(); if (!st) return;
+  restoring = true;
+  S.tab = st.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
+  select(st.sel); S.focus = st.focus; renderSide(); refresh();
+  restoring = false;
+}
+addEventListener("popstate", () => { if (!past.length) return; skipHashUntil = performance.now() + 300; goBack(); });
 function select(sel) {
+  remember(sel);
   S.sel = sel; S.focus = false;
   //  an area that can hardly be seen from outside is shown alone at once, so choosing it never shows nothing
   if (sel && sel.t === "area" && A[sel.id].kind === "cortex" && outsideShare(sel.id) < 0.3) S.focus = true;
@@ -1117,7 +1149,10 @@ let down = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; stopSpin(); });
 renderer.domElement.addEventListener("pointerup", (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-  const h = pick(e); select(h && h.region >= 0 ? { t: "area", id: h.region } : null);
+  //  A click on an area chooses it; a click on empty space or on tissue keeps the choice (leave it with the panel's
+  //  "← Anatomy", Esc or Back). In a tour, Back and Next move: the brain only names what is under the pointer.
+  if (TOUR) return;
+  const h = pick(e); if (h && h.region >= 0) select({ t: "area", id: h.region });
 });
 renderer.domElement.addEventListener("dblclick", (e) => { const h = pick(e); if (h) flyTo(h.point.clone(), null, 260); });
 
@@ -1231,6 +1266,7 @@ function tourOfDivisions() {
 }
 function setColour(c) { S.colour = c; $$("#colour button").forEach((x) => x.classList.toggle("on", x.dataset.c === c)); refresh(); }
 function startTour(t) {
+  remember(null, true);
   $("#tourMenu").classList.remove("show"); stopSpin();
   TOUR = { ...t, i: 0, colour: S.colour };
   if (S.explode) setExplode(false);
@@ -1539,10 +1575,11 @@ function openLinked(sel, view) {
 }
 if (start.explode) setExplode(true);
 if (start.names) setNames(true);
-openLinked(linked, start.view);
+restoring = true; openLinked(linked, start.view); restoring = false;
 //  A new link into a tab that already shows the atlas changes only the part after "#": open what it names, too.
 //  (The page writes its own state with replaceState, which never fires this.)
 addEventListener("hashchange", () => {
+  if (performance.now() < skipHashUntil) return;     // the browser's Back already restored this view
   if (TOUR) endTour();
   const was = S.sel; S.sel = null;
   const st = readHash(), sel = S.sel; S.sel = was;
