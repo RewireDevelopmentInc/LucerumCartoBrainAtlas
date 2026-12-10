@@ -987,9 +987,9 @@ const chips = (xs) => `<div class="chips">${xs.map((x) => `<span class="chip">${
 const listStep = (tab) => ({ name: tab === "anatomy" ? "Anatomy" : "Networks", go: () => openList(tab) });
 function steps() {
   const s = S.sel; if (!s) return [];
-  const net = (id) => ({ name: netById[id].abbr, go: () => select({ t: "net", id }) });
-  const div = (d) => ({ name: d, go: () => select({ t: "div", id: d }) });
-  const cmp = (a, b) => ({ name: `${netById[a].abbr} and ${netById[b].abbr}`, go: () => select({ t: "cmp", a, b }) });
+  const net = (id) => ({ name: netById[id].abbr, go: () => { select({ t: "net", id }); recentre(); } });
+  const div = (d) => ({ name: d, go: () => { select({ t: "div", id: d }); recentre(); } });
+  const cmp = (a, b) => ({ name: `${netById[a].abbr} and ${netById[b].abbr}`, go: () => { select({ t: "cmp", a, b }); recentre(); } });
   const here = (name) => ({ name, here: true });
   if (s.t === "net") return [listStep("networks"), here(netById[s.id].abbr)];
   if (s.t === "cmp") return [listStep("networks"), net(s.a), here(`${netById[s.a].abbr} and ${netById[s.b].abbr}`)];
@@ -1018,8 +1018,11 @@ $("#crumbs").addEventListener("click", (e) => { const st = e.target.closest("[da
 function up() { const p = steps(); if (p.length > 1) p[p.length - 2].go(); }
 function openList(tab) {
   S.tab = tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
-  if (S.sel) select(null); else { renderSide(); refresh(); }
+  if (S.sel) { select(null); recentre(); } else { renderSide(); refresh(); }
 }
+//  Back up to a list, a division, a network or a comparison (or out of a tour): the whole brain, centred and
+//  fitted, from the angle the reader is looking at it.
+function recentre() { flyTo(new THREE.Vector3(), null, fitDist()); }
 function cmpSelect(n) {
   const opts = NETS.filter((o) => o.id !== n.id).map((o) => [o, o.areas.filter((x) => n.areas.includes(x)).length])
     .sort((p, q) => q[1] - p[1] || p[0].name.localeCompare(q[0].name));
@@ -1417,6 +1420,7 @@ function endTour() {
   const c = TOUR.colour, from = TOUR.from; TOUR = null; stage.classList.remove("touring");
   if (S.colour !== c) setColour(c); caption();
   restoring = true; select(from.sel, from.parent); restoring = false;
+  recentre();
 }
 const step = (d) => { if (!TOUR) return; const i = TOUR.i + d; if (i < 0) return; if (i >= TOUR.stops.length) endTour(); else showStop(i); };
 $("#tcPrev").onclick = () => step(-1); $("#tcNext").onclick = () => step(1); $("#tcExit").onclick = endTour;
