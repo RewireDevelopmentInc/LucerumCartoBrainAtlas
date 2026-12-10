@@ -309,10 +309,27 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 //  ── data ──
 const gz = await (await fetch("data:application/octet-stream;base64," + $("#data").textContent.trim())).blob();
-const D = JSON.parse(await new Response(gz.stream().pipeThrough(new DecompressionStream("gzip"))).text());
+//  One binary block (build.py pack): a 4-byte length, the JSON, then each piece's arrays byte-plane by byte-plane,
+//  positions and triangle indices as differences from the one before.
+const BIN = new Uint8Array(await new Response(gz.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+const headLen = new DataView(BIN.buffer).getUint32(0, true);
+const D = JSON.parse(new TextDecoder().decode(BIN.subarray(4, 4 + headLen)));
 $("#data").remove();
-const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const typed = (s, T) => { const b = bytes(s); return new T(b.buffer, 0, b.byteLength / T.BYTES_PER_ELEMENT); };
+function planes([at, n], T) {
+  const w = T.BYTES_PER_ELEMENT, src = BIN.subarray(4 + headLen + at, 4 + headLen + at + n * w), out = new Uint8Array(n * w);
+  for (let b = 0; b < w; b++) for (let i = 0; i < n; i++) out[i * w + b] = src[b * n + i];
+  return new T(out.buffer);
+}
+function piecePos(bin) {
+  const d = planes(bin, Int16Array), p = new Int16Array(d.length);
+  for (let k = 0; k < d.length; k++) p[k] = (k < 3 ? 0 : p[k - 3]) + d[k];
+  return p;
+}
+function pieceIdx(bin, wide) {
+  const d = planes(bin, Int32Array), x = new (wide ? Uint32Array : Uint16Array)(d.length);
+  let v = 0; for (let k = 0; k < d.length; k++) { v += d[k]; x[k] = v; }
+  return x;
+}
 const A = D.areas, NETS = D.networks;
 const areaIdx = Object.fromEntries(A.map((a, i) => [a.name, i]));
 const netById = Object.fromEntries(NETS.map((n) => [n.id, n]));
@@ -407,7 +424,7 @@ const root = new THREE.Group(); scene.add(root);
 const pieces = [], pickables = [];
 const piecesOf = A.map(() => []);            // the pieces that draw each area
 for (const P of D.pieces) {
-  const p = typed(P.pos, Int16Array), n = typed(P.nrm, Int8Array), f = typed(P.fold, Uint8Array), rg = typed(P.reg, Uint8Array);
+  const p = piecePos(P.bin.pos), n = planes(P.bin.nrm, Int8Array), f = planes(P.bin.fold, Uint8Array), rg = planes(P.bin.reg, Uint8Array);
   const v = new Float32Array(p.length), nn = new Float32Array(n.length);
   for (let k = 0; k < p.length; k += 3) {
     v[k] = p[k] / D.posScale; v[k + 1] = p[k + 2] / D.posScale; v[k + 2] = -p[k + 1] / D.posScale;
@@ -418,7 +435,7 @@ for (const P of D.pieces) {
   g.setAttribute("normal", new THREE.BufferAttribute(nn, 3));
   g.setAttribute("fold", new THREE.BufferAttribute(f, 1, true));
   g.setAttribute("region", new THREE.BufferAttribute(new Float32Array(rg), 1));
-  g.setIndex(new THREE.BufferAttribute(typed(P.idx, P.wide ? Uint32Array : Uint16Array), 1));
+  g.setIndex(new THREE.BufferAttribute(pieceIdx(P.bin.idx, P.wide), 1));
   g.computeBoundsTree();
   const solid = new THREE.Mesh(g, material(0, TISSUE[P.kind], CUT_KINDS.has(P.kind)));
   const glass = new THREE.Mesh(g, material(1, TISSUE[P.kind], CUT_KINDS.has(P.kind)));

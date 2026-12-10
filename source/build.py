@@ -446,6 +446,51 @@ LIBRARIES = {"three": "three.module.min.js", "three/addons/controls/OrbitControl
              "three/addons/environments/RoomEnvironment.js": "RoomEnvironment.js", "three-mesh-bvh": "three-mesh-bvh.module.js"}
 
 
+#  The pieces' arrays as the page reads them: base64 text compresses badly, so the page gets one binary block.
+#  Positions and triangle indices are stored as differences from the one before (neighbours on a surface are close,
+#  so the differences are small), and every multi-byte array byte-plane by byte-plane (all low bytes, then all high
+#  bytes), which gzip packs far better. Normals, fold and area stay as they are. About 12.3 MB of page becomes 5.4.
+ARRAYS = (("pos", np.int16), ("nrm", np.int8), ("fold", np.uint8), ("reg", np.uint8))
+
+
+def pack(payload: dict) -> bytes:
+    def planes(a: np.ndarray) -> bytes:
+        return a.view(np.uint8).reshape(-1, a.itemsize).T.tobytes() if a.itemsize > 1 else a.tobytes()
+    head, chunks, at = dict(payload), [], 0
+    head["pieces"] = []
+    for P in payload["pieces"]:
+        Q = {k: v for k, v in P.items() if k not in ("pos", "nrm", "fold", "reg", "idx")}
+        Q["bin"] = {}
+        arrays = {k: np.frombuffer(base64.b64decode(P[k]), t) for k, t in ARRAYS}
+        p3 = arrays["pos"].reshape(-1, 3).astype(np.int32)
+        arrays["pos"] = np.diff(p3, axis=0, prepend=0).astype(np.int16)
+        assert np.array_equal(np.cumsum(arrays["pos"].reshape(-1, 3).astype(np.int32), axis=0), p3)
+        idx = np.frombuffer(base64.b64decode(P["idx"]), np.uint32 if P["wide"] else np.uint16).astype(np.int64)
+        arrays["idx"] = np.diff(idx, prepend=0).astype(np.int32)
+        for k, a in arrays.items():
+            b = planes(a); chunks.append(b); Q["bin"][k] = [at, a.size]; at += len(b)
+        head["pieces"].append(Q)
+    h = json.dumps(head, separators=(",", ":")).encode("utf-8")
+    return len(h).to_bytes(4, "little") + h + b"".join(chunks)
+
+
+#  The characters the page writes: Latin with accents, punctuation, arrows and the few symbols in template.html.
+#  Anything else falls back to the system font, as any glyph Poppins lacks already does.
+FONT_TEXT = "U+0020-007E,U+00A0-00FF,U+0152-0153,U+2010-2027,U+2039-203A,U+2190-21FF,U+2500,U+25B6,U+25BE,U+2713,U+2715,U+27F2,U+2922"
+
+
+def subset_font(path: pathlib.Path) -> bytes:
+    """Poppins cut to FONT_TEXT and packed as WOFF: about a fifth of the full TTF."""
+    import io
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    font = TTFont(path, recalcTimestamp=False)   # no time stamp: the same source gives the same page
+    opts = subset.Options(); opts.flavor = "woff"; opts.layout_features = ["*"]
+    sub = subset.Subsetter(opts); sub.populate(unicodes=subset.parse_unicodes(FONT_TEXT)); sub.subset(font)
+    out = io.BytesIO(); font.flavor = "woff"; font.save(out, reorderTables=False)
+    return out.getvalue()
+
+
 def inline_libraries(page: str) -> str:
     imports = {name: "data:text/javascript;base64," + base64.b64encode((VENDOR / f).read_bytes()).decode("ascii")
                for name, f in LIBRARIES.items()}
@@ -455,8 +500,8 @@ def inline_libraries(page: str) -> str:
     page = page.replace("<!--__LICENCES__-->", "<!--\nThis page includes three.js 0.170.0, three-mesh-bvh 0.8.3 and the Poppins font:\n\n"
                         + notices + "\n-->")
     faces = "\n".join("@font-face { font-family: \"Poppins\"; font-weight: %d; font-style: normal; font-display: block; "
-                      "src: url(data:font/ttf;base64,%s) format(\"truetype\"); }"
-                      % (w, base64.b64encode((FONTS / f"Poppins-{n}.ttf").read_bytes()).decode("ascii"))
+                      "src: url(data:font/woff;base64,%s) format(\"woff\"); }"
+                      % (w, base64.b64encode(subset_font(FONTS / f"Poppins-{n}.ttf")).decode("ascii"))
                       for w, n in POPPINS)
     page = page.replace("/*__FONTS__*/", faces)
     page = page.replace("__CARTO_LOGO__", "data:image/svg+xml;base64," + base64.b64encode(CARTO_LOGO.read_bytes()).decode("ascii"))
@@ -487,7 +532,7 @@ def main() -> None:
         cache.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     page = (HERE / "template.html").read_text(encoding="utf-8")
     import gzip
-    blob = gzip.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), 9, mtime=0)   # no time stamp: the same source gives the same page
+    blob = gzip.compress(pack(payload), 9, mtime=0)   # no time stamp: the same source gives the same page
     page = page.replace("__DATA_GZ__", base64.b64encode(blob).decode("ascii"))
     page = inline_libraries(page)
     args.out.parent.mkdir(parents=True, exist_ok=True)

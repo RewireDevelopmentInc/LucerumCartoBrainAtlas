@@ -24,7 +24,7 @@ brain, names on the brain, an exploded view and a presentation mode.
 
 ## Rebuilding the page
 
-Needs Python 3 with numpy, scipy and nibabel.
+Needs Python 3 with numpy, scipy, nibabel and fonttools.
 
 After changing `source/template.html`, rewrite the page from the kept anatomy (a few seconds):
 
