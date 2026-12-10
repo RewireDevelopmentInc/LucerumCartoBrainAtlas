@@ -34,6 +34,12 @@ from surfacenets import surface_nets, taubin, normals, compact
 HERE = pathlib.Path(__file__).resolve().parent
 #  A copy of LucerumCarto's resources/atlas/ICBM152_AAL_area_classes.json: keep the two the same.
 CLASSES = HERE / "data" / "ICBM152_AAL_area_classes.json"
+#  A copy of LucerumCarto's assets/neuroguide/neuroguide_s08.json: the AAL <-> Brodmann table the clinical team
+#  accepted, which Carto's NeuroGuide export and area information read. Checked against Carto's when it is beside us.
+TABLE = HERE / "data" / "neuroguide_s08.json"
+CARTO_TABLE = HERE.parents[1] / "LucerumCarto" / "assets" / "neuroguide" / "neuroguide_s08.json"
+#  The template: the ICBM 2009c grid (193 x 229 x 193, 1 mm), as Carto's coordinate audit found it; no file names it.
+TEMPLATE = "ICBM152 2009c"
 DEFAULT_OUT = HERE.parent / "brain_atlas.html"
 PAINT_MM = 4.0
 T1_ISO = 0.50
@@ -511,6 +517,31 @@ def inline_libraries(page: str) -> str:
     return page.replace("__IMPORTMAP__", json.dumps({"imports": imports}))
 
 
+def sources(data: pathlib.Path, payload: dict) -> None:
+    """The template and atlas names, and each area's Brodmann areas by the Brodmann atlas's visible names, read the
+    way Carto's NeuroGuideMapping reads the table (explicit map for AAL, "7 - Left" is the Brodmann area "7-L")."""
+    if CARTO_TABLE.exists() and CARTO_TABLE.read_bytes() != TABLE.read_bytes():
+        sys.exit(f"{TABLE} differs from Carto's {CARTO_TABLE}: copy it again")
+    asset = json.loads(TABLE.read_text(encoding="utf-8"))
+    regions = next(m for m in asset["regionMaps"] if m["relation"] == "explicit")["regions"]
+    ba = json.loads((data / "ICBM152/Atlas/BA/ICBM152_BA.atl").read_text(encoding="utf-8"))["areas"]
+    visible = {a["name"]: a.get("visiblename", a["name"]) for a in ba}
+    side = {"Left": "L", "Right": "R", "Medial": "M"}
+
+    def ba_name(term: str) -> str:
+        number, hemisphere = term.split(" - ")
+        key = f"{number}-{side[hemisphere]}"
+        return visible.get(key, key)   # Brodmann 31 and 33 have no area in Carto's Brodmann atlas: their key
+
+    missing = [a["name"] for a in payload["areas"] if a["name"] not in regions]
+    if missing:
+        sys.exit(f"areas missing from the table: {missing}")
+    for a in payload["areas"]:
+        a["brodmann"] = [ba_name(t) for t in regions[a["name"]]]
+    payload["template"] = TEMPLATE
+    payload["atlasName"] = "AAL3"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", type=pathlib.Path, default=pathlib.Path.home() / "Data/Lucerum")
@@ -532,6 +563,7 @@ def main() -> None:
             print(f"{args.report}  {args.report.stat().st_size / 1e6:.2f} MB")
             return
         cache.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    sources(args.data, payload)
     page = (HERE / "template.html").read_text(encoding="utf-8")
     import gzip
     blob = gzip.compress(pack(payload), 9, mtime=0)   # no time stamp: the same source gives the same page

@@ -172,7 +172,13 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #stage canvas { display: block; outline: none; }
 #overlay { position: absolute; inset: 0; pointer-events: none; }
 .ori { position: absolute; color: var(--ink3); font: 600 11px var(--font); letter-spacing: 1px; }
-#hintTop { position: absolute; top: 14px; left: 16px; color: var(--ink3); font-size: 12px; }
+#hintTop { position: absolute; top: 58px; left: 30px; color: var(--ink3); font-size: 12px; }
+/*  The template and the atlas, always on screen: top left, or beside Display in presentation and the focus view. */
+#srcLine { position: absolute; top: 14px; left: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+  border-radius: 99px; font-size: 12.5px; color: var(--ink3); white-space: nowrap; pointer-events: none; }
+#srcLine b { color: var(--ink); font-weight: 600; }
+.nw { white-space: nowrap; }
+#display #srcLine { position: static; padding: 0 16px; font-size: 13.5px; }
 #compass { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
 #compass button { width: 28px; height: 28px; border-radius: 8px; color: var(--ink2); font: 600 11px var(--font); background: var(--card); border: 1px solid var(--line); }
 #compass button:hover { border-color: var(--primary75); color: var(--primary); }
@@ -256,6 +262,8 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #app.fv #caption { max-height: calc(100% - 150px); overflow-y: auto; width: min(480px, 38%); }
 #app.fv #caption p { font-size: 15px; }
 #caption .ids { margin: -2px 0 10px; font-size: 13px; color: var(--ink2); }
+#caption .ba { margin: -4px 0 10px; font-size: 13.5px; color: var(--ink3); }
+#caption .ba b { color: var(--ink); font-weight: 600; }
 #caption .up { all: unset; cursor: pointer; display: inline-block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--primary); }
 #caption .up:hover { text-decoration: underline; }
 #caption .more { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; font-size: 14px; }
@@ -309,6 +317,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
   #grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--grip); }
   #tabs { margin-top: 6px; }
   #hintTop, #scale { display: none; }
+  #srcLine { top: 8px; left: 8px; padding: 5px 11px; font-size: 11px; }
   #compass { top: 8px; right: 8px; grid-template-columns: repeat(3, 26px); }
   #compass button { width: 26px; height: 26px; }
   #legend .nt { display: none; }
@@ -355,7 +364,11 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
   <div id="credits" class="glass" role="dialog" aria-label="Credits">
     <h4>LucerumCarto Brain Atlas</h4>
     <p>© 2026 Lucerum, Inc. All rights reserved.</p>
-    <p>Anatomy: the ICBM152 template brain and the AAL atlas, as Carto uses them.</p>
+    <p>Template: ICBM152 2009c nonlinear (MNI). Copyright (C) 1993–2004 Louis Collins, McConnell Brain Imaging Centre,
+      Montreal Neurological Institute, McGill University. Fonov et al., NeuroImage 2011, doi:10.1016/j.neuroimage.2010.07.033;
+      Fonov et al., NeuroImage 2009, doi:10.1016/S1053-8119(09)70884-5.</p>
+    <p>Atlas: AAL3, 166 areas. Rolls, Huang, Lin, Feng and Joliot, NeuroImage 2020, doi:10.1016/j.neuroimage.2019.116189. Brodmann areas: the
+      AAL3 ↔ Brodmann correspondence Lucerum's clinical team accepted, as Carto uses it.</p>
     <p>Built with three.js and three-mesh-bvh (MIT License) and the Poppins font (SIL Open Font License); their notices are in this page's source.</p>
   </div>
   <main id="stage">
@@ -364,6 +377,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
     <div id="overlay">
       <div class="ori" id="oT"></div><div class="ori" id="oB"></div><div class="ori" id="oL"></div><div class="ori" id="oR"></div>
     </div>
+    <div id="srcLine" class="glass"></div>
     <div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to center</div>
     <div id="compass">
       <span></span><button data-v="superior" title="From above">S</button><span></span>
@@ -441,6 +455,13 @@ function pieceIdx(bin, wide) {
   return x;
 }
 const A = D.areas, NETS = D.networks;
+const SOURCE = `Template ${D.template} · Atlas ${D.atlasName}`;
+$("#srcLine").innerHTML = `<span>Template <b>${D.template}</b></span><span>·</span><span>Atlas <b>${D.atlasName}</b> (${A.length} areas)</span>`;
+//  An area's Brodmann areas, by the Brodmann atlas's visible names; 16 deep areas have none.
+const brodmann = (a) => a.brodmann.length ? a.brodmann.map((n) => `<span class="nw">${esc(n)}</span>`).join(" · ") : "No Brodmann area";
+//  "BA 7" or "Brodmann 7" finds the areas holding Brodmann 7, and only 7 (not 17 or 70).
+const baQuery = (q) => (/^(?:ba|brodmann)\s*(\d{1,2})$/.exec(q) || [])[1] ?? null;
+const holdsBa = (a, n) => a.brodmann.some((b) => b.split("-")[0] === n);
 const areaIdx = Object.fromEntries(A.map((a, i) => [a.name, i]));
 const netById = Object.fromEntries(NETS.map((n) => [n.id, n]));
 const netsOf = A.map(() => []);
@@ -801,11 +822,15 @@ function heat(t) { const x = t * (HEAT.length - 1), i = Math.min(HEAT.length - 2
 const MIN_OWN = 4;
 function lightScores(q) {
   if (!q || q.length < 3) return null;
+  if (baQuery(q)) { const ba = baQuery(q), sc = A.map((a) => holdsBa(a, ba) ? 1 : 0);
+    return { sc, max: 1, n: sc.filter((x) => x > 0).length, nets: 0, byOwn: true }; }
   const hit = (t) => !!t && String(t).toLowerCase().includes(q);
   const nets = new Set(NETS.filter((n) => hit(n.name) || hit(n.abbr) || hit(n.tag) || n.functions.some(hit) || n.subdomains.some(hit)).map((n) => n.id));
   //  An area's own text says the most, so when at least MIN_OWN areas mention the word, only they light, brighter the
   //  more of the matching networks also hold them. A word few areas mention lights through its networks instead.
-  const own = A.map((a) => hit(a.anatomy) || hit(a.name) || hit(a.short) || hit(a.text) || a.subdomains.some(hit));
+  const ba = baQuery(q);
+  const own = A.map((a) => ba ? holdsBa(a, ba)
+    : hit(a.anatomy) || hit(a.name) || hit(a.short) || hit(a.text) || a.subdomains.some(hit) || a.brodmann.some(hit));
   const inNets = A.map((a, r) => netsOf[r].filter((id) => nets.has(id)).length);
   const byOwn = own.filter(Boolean).length >= MIN_OWN;
   const sc = A.map((a, r) => byOwn ? (own[r] ? 1 + inNets[r] : 0) : (own[r] ? 1 : 0) + inNets[r]);
@@ -883,6 +908,8 @@ function renderSort() {
   $("#sort").innerHTML = SORTS[S.tab].map(([k, t]) => `<button data-sort="${k}" class="${S.sort[S.tab] === k ? "on" : ""}">${t}</button>`).join("");
 }
 const has = (t) => !S.q || t.toLowerCase().includes(S.q);
+//  An area passes the search by its names, its division or its Brodmann areas.
+const areaHas = (a) => !S.q || (baQuery(S.q) ? holdsBa(a, baQuery(S.q)) : has(`${a.division} ${a.name} ${a.short} ${a.anatomy} ${a.brodmann.join(" ")}`));
 function renderSide() {
   const el = $("#scroll");
   $("#sortWrap").style.display = S.sel ? "none" : "";
@@ -895,7 +922,7 @@ function renderSide() {
       const divs = D.divisions.filter((d) => A.some((a) => a.division === d && pred(a)));
       let part = "";
       for (const d of divs) {
-        const ids = A.map((a, i) => i).filter((i) => A[i].division === d && pred(A[i]) && has(`${d} ${A[i].name} ${A[i].short} ${A[i].anatomy}`)).sort(byName);
+        const ids = A.map((a, i) => i).filter((i) => A[i].division === d && pred(A[i]) && areaHas(A[i])).sort(byName);
         if (!ids.length) continue;
         const key = title + d, open = S.q || S.open.has(key);
         part += `<div class="grp ${open ? "open" : ""}"><button class="gh" data-toggle="${esc(key)}"><span class="chev">›</span><span class="sw" style="background:${divColour[d]}"></span>`
@@ -904,7 +931,7 @@ function renderSide() {
       if (part) h += `<div class="sec">${title}</div>${part}`;
     }
   } else if (S.tab === "anatomy") {
-    const ids = A.map((a, i) => i).filter((i) => has(`${A[i].division} ${A[i].name} ${A[i].short} ${A[i].anatomy}`));
+    const ids = A.map((a, i) => i).filter((i) => areaHas(A[i]));
     if (S.sort.anatomy === "az") {
       ids.sort(byName);
       let letter = "";
@@ -1002,6 +1029,7 @@ function sheet() {
     return `<div class="sheet">
       <h1>${esc(a.anatomy || a.name)}</h1><div class="sub">${SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.short)}</div>
       <div class="kv"><span>Division</span><span>${esc(a.division)}</span><span>Networks</span><span>${nets.length ? nets.map((n) => esc(n.abbr)).join(", ") : "None"}</span>
+      <span>Brodmann</span><span>${brodmann(a)}</span>
       <span>Volume</span><span>${a.volume.toLocaleString("en-US")} mm³ in the template</span><span>Center</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
       <div class="acts"><button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
@@ -1394,6 +1422,7 @@ function focusCaption(s) {
     const netChips = `<div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.abbr)} — ${esc(n.name)}</button>`).join("")}</div>`;
     return `${up}<div class="k">${esc(SIDE[a.side])} · ${esc(a.division)}</div><h3>${esc(label(a))}</h3>
       <div class="ids">${esc(a.short)} · ${esc(a.name)} · ${esc(KIND[a.kind])}</div>
+      <div class="ba">${a.brodmann.length ? `Brodmann <b>${brodmann(a)}</b>` : "No Brodmann area"}</div>
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
       <div class="acts"><button class="act" data-act="centre">Zoom in</button>${a.side !== "M" ? `<button class="act" data-act="twin">${a.side === "L" ? "Right side →" : "← Left side"}</button>` : ""}</div>
       ${fold(nets.length === 1 ? "Belongs to network" : "Belongs to networks", nets.length, netChips, true)}
@@ -1448,6 +1477,7 @@ function setFocusView(on) {
 function setPresent(on) {
   if (S.present === on) return;
   S.present = on; $("#app").classList.toggle("present", on); $("#bPresent").classList.toggle("on", on);
+  (on ? $("#display") : $("#stage")).appendChild($("#srcLine"));
   if (on) document.documentElement.requestFullscreen?.().catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   caption(); namesDirty = true;
@@ -1476,7 +1506,7 @@ function setExplode(on) {
 }
 function setNames(on) { S.names = on; $("#bNames").classList.toggle("on", on); $("#cNames").checked = on; namesDirty = true; writeHash(); }
 $$("#colour button").forEach((b) => b.onclick = () => { S.colour = b.dataset.c; $$("#colour button").forEach((x) => x.classList.toggle("on", x === b)); refresh(); });
-//  A saved image carries the copyright line in its lower corner.
+//  A saved image carries the copyright line in its lower right corner, the template and atlas in its lower left.
 $("#bShot").onclick = () => {
   renderer.render(scene, camera);
   const src = renderer.domElement, c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
@@ -1485,6 +1515,7 @@ $("#bShot").onclick = () => {
   g.font = `${11 * px}px Poppins, sans-serif`; g.textAlign = "right"; g.textBaseline = "bottom";
   g.fillStyle = dark ? "rgba(224,224,224,.7)" : "rgba(37,34,76,.55)";
   g.fillText("LucerumCarto Brain Atlas · © 2026 Lucerum, Inc. All rights reserved.", c.width - 14 * px, c.height - 10 * px);
+  g.textAlign = "left"; g.fillText(SOURCE, 14 * px, c.height - 10 * px);
   const a = document.createElement("a"); a.download = "brain.png"; a.href = c.toDataURL("image/png"); a.click();
 };
 $("#bCredits").onclick = (e) => {
@@ -1547,7 +1578,7 @@ function layoutNames() {
   //  what sits on the stage's top corners (the view compass, the mouse hint, a presentation caption): a column whose
   //  names would run under one starts below it
   const sr = stage.getBoundingClientRect();
-  const blocks = ["#compass", "#hintTop", "#caption"].map((q) => $(q)).filter((e) => e && e.offsetParent !== null)
+  const blocks = ["#compass", "#srcLine", "#hintTop", "#caption"].map((q) => $(q)).filter((e) => e && e.offsetParent !== null)
     .map((e) => { const b = e.getBoundingClientRect(); return { l: b.left - sr.left - 8, r: b.right - sr.left + 8, b: b.bottom - sr.top + 14 }; });
   for (const sideL of [true, false]) {
     const col = top.filter((t) => (t.x < cx) === sideL).sort((p, q) => p.y - q.y);
