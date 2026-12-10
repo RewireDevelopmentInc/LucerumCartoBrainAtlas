@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>//  the theme before the first paint, so a dark reader never sees a white flash
+try { document.documentElement.dataset.theme = localStorage.getItem("brainAtlasTheme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LucerumCarto · Brain Atlas</title>
@@ -18,14 +21,36 @@
   --accent: var(--primary); --accentSoft: rgba(46,97,219,.12);
   --shadow: 0 1px 2px rgba(37,34,76,.05), 0 6px 20px rgba(37,34,76,.06);
   --font: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --thumb: rgba(37,34,76,.22); --thumbHover: rgba(37,34,76,.38); --lift: rgba(37,34,76,.12);
+  --glass: rgba(255,255,255,.94); --glassSoft: rgba(255,255,255,.72); --segSoft: rgba(238,241,250,.75);
+  --stageBg: radial-gradient(110% 90% at 50% 42%, #FFFFFF 0%, #F7F8FC 55%, #EDF0F8 100%);
+  --halo: rgba(255,255,255,.9); --leader: rgba(37,34,76,.45); --grip: #C9CCD2; --kick: #9732C2;
+  color-scheme: light;
 }
+/*  Carto's dark theme (qml/Style/ThemeColors.qml: viewFrameDark, surfaceDark, textPrimaryDark, primaryDark…). */
+:root[data-theme="dark"] {
+  --primary: #6F92C0; --primary75: #5B9BD5; --primary25: #1E4066; --primary10: #17324F; --primaryDeep: #7CB1EB;
+  --ink: #E0E0E0; --ink2: #BDBDBD; --ink3: #9E9E9E; --line: #3A3A3A; --lineSoft: #333333;
+  --frame: #1B1B1B; --card: #2D2D2D; --side2: #262626; --head: #333333;
+  --accentSoft: rgba(111,146,192,.18);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35);
+  --thumb: rgba(255,255,255,.18); --thumbHover: rgba(255,255,255,.3); --lift: rgba(0,0,0,.4);
+  --glass: rgba(45,45,45,.94); --glassSoft: rgba(45,45,45,.74); --segSoft: rgba(27,27,27,.7);
+  --stageBg: radial-gradient(110% 90% at 50% 42%, #34363C 0%, #26272B 55%, #1E1E21 100%);
+  --halo: rgba(30,30,33,.9); --leader: rgba(224,224,224,.45); --grip: #4A4A4A; --kick: #CB98E1;
+  color-scheme: dark;
+}
+#bTheme .sun, :root[data-theme="dark"] #bTheme .moon { display: none; }
+:root[data-theme="dark"] #bTheme .sun { display: block; }
+#logo .lettering img.dark, :root[data-theme="dark"] #logo .lettering img.light { display: none; }
+:root[data-theme="dark"] #logo .lettering img.dark { display: block; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.5 var(--font); color: var(--ink); background: var(--frame); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 input { font: inherit; }
 ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(37,34,76,.22) padding-box; border: 2px solid transparent; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(37,34,76,.38); }
+::-webkit-scrollbar-thumb { background: var(--thumb) padding-box; border: 2px solid transparent; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--thumbHover); }
 
 #app { position: absolute; inset: 0; display: grid; grid-template-columns: 340px 1fr; grid-template-rows: 64px 1fr; gap: 12px; padding: 0 12px 12px; }
 /* top bar: on the frame, as Carto's page head */
@@ -60,7 +85,7 @@ input { font: inherit; }
 #tabs { display: flex; gap: 4px; padding: 6px; margin: 12px 12px 0; background: var(--frame); border-radius: 99px; }
 #tabs button { flex: 1; padding: 6px 10px; color: var(--ink2); font-weight: 500; border-radius: 99px; }
 #tabs button:hover { color: var(--primary); }
-#tabs button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(37,34,76,.12); }
+#tabs button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px var(--lift); }
 #searchWrap { padding: 12px 12px 6px; }
 #search { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--line); border-radius: 99px; background: var(--card) no-repeat 12px 50%; color: var(--ink);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%239290A5' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E"); outline: none; }
@@ -72,7 +97,7 @@ input { font: inherit; }
 #sort { flex: 1; display: flex; background: var(--frame); border-radius: 99px; padding: 3px; }
 #sort button { flex: 1; padding: 4px 6px; border-radius: 99px; color: var(--ink2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 #sort button:hover { color: var(--primary); }
-#sort button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(37,34,76,.12); }
+#sort button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px var(--lift); }
 .sec { color: var(--ink3); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; padding: 14px 8px 4px; }
 .grp > .gh { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 10px; text-align: left; }
 .gh:hover { background: var(--side2); }
@@ -126,7 +151,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 .bar:hover .l { color: var(--primary); }
 
 /* stage: a white card, as Carto's 3D views */
-#stage { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: radial-gradient(110% 90% at 50% 42%, #FFFFFF 0%, #F7F8FC 55%, #EDF0F8 100%); }
+#stage { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: var(--stageBg); }
 #stage canvas { display: block; outline: none; }
 #overlay { position: absolute; inset: 0; pointer-events: none; }
 .ori { position: absolute; color: var(--ink3); font: 600 11px var(--font); letter-spacing: 1px; }
@@ -136,12 +161,12 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #compass button:hover { border-color: var(--primary75); color: var(--primary); }
 #compass button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 #display { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
-.glass { background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); box-shadow: var(--shadow); }
+.glass { background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); box-shadow: var(--shadow); }
 #display > button { padding: 8px 14px; border-radius: 99px; font-weight: 500; }
 #display > button:hover { color: var(--primary); border-color: var(--primary75); }
 #menu { position: absolute; left: 14px; bottom: 60px; width: 270px; padding: 12px 14px; display: none;
-  background: rgba(255,255,255,.72); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
-#menu .seg { background: rgba(238,241,250,.75); }
+  background: var(--glassSoft); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+#menu .seg { background: var(--segSoft); }
 #menu.show { display: block; }
 #menu h4 { margin: 4px 0 6px; font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
 #menu .seg { display: flex; background: var(--frame); border-radius: 99px; padding: 3px; margin-bottom: 10px; }
@@ -164,9 +189,9 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #tip b { display: block; font-size: 12.5px; font-weight: 600; color: var(--primary); }
 #tip span { color: var(--ink2); }
 #names { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s; }
-#names text { font: 500 11.5px var(--font); fill: var(--ink); paint-order: stroke; stroke: rgba(255,255,255,.9); stroke-width: 3px; }
-#names line { stroke: rgba(37,34,76,.45); stroke-width: 1; }
-#names circle { fill: var(--primary); stroke: #fff; stroke-width: 1.5; }
+#names text { font: 500 11.5px var(--font); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 3px; }
+#names line { stroke: var(--leader); stroke-width: 1; }
+#names circle { fill: var(--primary); stroke: var(--card); stroke-width: 1.5; }
 #names g { pointer-events: auto; cursor: pointer; }
 #names g:hover text { fill: var(--primary); }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink2); font-size: 13px; }
@@ -195,7 +220,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #stage.touring #tourCard { display: block; }
 #stage.touring #legend, #stage.touring #hintTop { display: none; }
 .tc-top { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-.tc-top span:first-child { color: #9732C2; }
+.tc-top span:first-child { color: var(--kick); }
 .tc-top span:last-child { color: var(--ink3); letter-spacing: .04em; }
 #tourCard h3 { margin: 3px 0 4px; font-size: 20px; line-height: 1.25; font-weight: 700; color: var(--primary); }
 #tourCard p { margin: 0 0 12px; max-height: 7.4em; overflow-y: auto; }
@@ -208,7 +233,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 .tc-x:hover { background: var(--primary10); color: var(--primary); }
 /* presentation */
 #caption { position: absolute; left: 20px; top: 64px; width: min(520px, 40%); padding: 18px 22px; display: none; z-index: 6; }
-#caption .k { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #9732C2; }
+#caption .k { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--kick); }
 #caption h3 { margin: 4px 0 6px; font-size: 30px; line-height: 1.2; font-weight: 700; color: var(--primary); }
 #caption p { margin: 0; font-size: 16px; line-height: 1.55; }
 #presentExit { display: none; position: absolute; left: 20px; top: 16px; padding: 7px 16px; border-radius: 99px; font-weight: 500; z-index: 7; }
@@ -250,7 +275,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
   .tbtn { height: 34px; padding: 0 9px; font-size: 0; gap: 0; }
   #bShot, #bPresent { display: none; }   /* a phone has its own screenshot, and is too small to present from */
   #grip { display: flex; justify-content: center; padding: 8px 0 0; flex: none; }
-  #grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--line); background: #C9CCD2; }
+  #grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--grip); }
   #tabs { margin-top: 6px; }
   #hintTop, #scale { display: none; }
   #compass { top: 8px; right: 8px; grid-template-columns: repeat(3, 26px); }
@@ -276,7 +301,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 <body>
 <div id="app">
   <header id="bar">
-    <div id="logo"><img class="mark" src="__CARTO_ICON__" alt=""><div class="word"><span class="lettering"><img src="__CARTO_LOGO__" alt="LucerumCarto"></span><b>Brain Atlas</b></div></div>
+    <div id="logo"><img class="mark" src="__CARTO_ICON__" alt=""><div class="word"><span class="lettering"><img class="light" src="__CARTO_LOGO__" alt="LucerumCarto"><img class="dark" src="__CARTO_LOGO_DARK__" alt="LucerumCarto"></span><b>Brain Atlas</b></div></div>
     <div class="pill" id="colour"><span>Colour</span><button data-c="regions" class="on">Area colours</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
     <div class="grow"></div>
     <button class="tbtn" id="bExplode" title="Exploded view (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Explode <kbd>E</kbd></button>
@@ -284,6 +309,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
     <button class="tbtn" id="bTours" title="Guided tours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></svg>Tours</button>
     <button class="tbtn" id="bPresent" title="Presentation mode (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>Present <kbd>P</kbd></button>
     <button class="tbtn" id="bShot" title="Save image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></button>
+    <button class="tbtn" id="bTheme" title="Light or dark (T)"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     <button class="tbtn" id="bShare" title="Copy a link to this view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
   </header>
   <div id="tourMenu" class="glass"></div>
@@ -1016,6 +1042,9 @@ function fitDist() { return (S.explode ? 560 : 420) / Math.min(1, camera.aspect 
 function setView(v) { stopSpin(); flyTo(new THREE.Vector3(), VIEW[v], fitDist()); $$("#compass [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); S.view = v; writeHash(); }
 $$("#compass [data-v]").forEach((b) => b.onclick = () => setView(b.dataset.v));
 const HOME = [-0.8, 0.3, -0.52];
+//  Light or dark: the reader's last choice, else their system's.
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem("brainAtlasTheme", t); } catch (e) {} }
+$("#bTheme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 $("#grip").onclick = () => $("#app").classList.toggle("tall");
 function clearView() { S.view = null; $$("#compass [data-v]").forEach((b) => b.classList.remove("on")); writeHash(); }
 $("#vReset").onclick = () => { clearView(); flyTo(new THREE.Vector3(), HOME, fitDist()); };
@@ -1182,6 +1211,7 @@ addEventListener("keydown", (e) => {
   else if (k === "n") setNames(!S.names);
   else if (k === "c") { $("#cCortex").checked = !$("#cCortex").checked; S.show.cortex = $("#cCortex").checked; refresh(); }
   else if (k === "f" && S.sel && S.sel.t === "area") action("focus");
+  else if (k === "t") $("#bTheme").click();
   else if (k === "p") setPresent(!S.present);
   else if (TOUR && e.key === "ArrowRight") step(1);
   else if (TOUR && e.key === "ArrowLeft") step(-1);
