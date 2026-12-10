@@ -7,7 +7,10 @@ Not built. The owner asked to pin it and fix the list of smaller problems first.
 The view Carto's "Open in Brain Atlas" card button opens: presentation mode on one area or one network, with a few
 actions, so the clinician sees the brain large (to look, or to explain it to the subject) without the side panel.
 
-- Link: `brain_atlas.html#sel=area:Precuneus-L&view=focus` or `#sel=net:DMN&view=focus`.
+- Link: `brain_atlas.html#sel=area:Precuneus-L&mode=focus` or `#sel=net:DMN&mode=focus`. Not `view=focus`: `view=`
+  already names a compass view (left, top, …) in the address.
+- Area keys are the AAL names Carto already uses (`resources/atlas/ICBM152_AAL_area_classes.json`, e.g.
+  `Temporal_Sup-L`, `Precuneus-L`): the same 166 names as the atlas.
 - The dock's "Brain Atlas" row in Carto opens the normal atlas, not this view.
 
 ## As mocked
@@ -16,11 +19,17 @@ actions, so the clinician sees the brain large (to look, or to explain it to the
   `docs/mockups/focus_view_area_mockup.png`, `docs/mockups/focus_view_network_mockup.png`.
 - Top-left pill: "Explore the full atlas →" in place of "Leave presentation · P"; it opens the normal atlas on the
   same area or network.
-- Under the caption, an area: "Other side →", "Zoom in", and "Show alone" when the area is not already shown alone.
+- Under the caption, an area: "Zoom in" and "Right side →" / "← Left side". Show alone no longer exists (2026-12-10
+  navigation): a chosen area is always shown alone. The focus view shows it alone even when the reader turned
+  "Fade the rest around an area" off in Display.
 - Under the caption, a network: "▶ Take the tour".
 - No toolbar, no side panel.
 
 ## Known before building
+
+- Esc in the focus view does what "Explore the full atlas →" does (the normal atlas on the same choice, its path in
+  the panel), not "leave presentation" into a page the reader never saw.
+- The focus view's first page has no history behind it: the browser's Back there leaves the atlas. Nothing to build.
 
 - The network caption runs to seven lines and covers the front of the brain: cut it to two sentences, as areas get.
 - Browsers refuse full screen without a click on the page, so a link opens the view in the window, not full screen
