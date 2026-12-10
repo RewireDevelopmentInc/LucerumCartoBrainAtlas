@@ -1575,7 +1575,8 @@ if (intro) {
 }
 $("#loading").remove();
 frame();
-window.__brain = { outsideShare, THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
+//  test handle for scripted checks: only on an address with ?debug, so the shared page gives the console nothing
+if (new URLSearchParams(location.search).has("debug")) window.__brain = { outsideShare, THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
 </script>
 </body>
 </html>
