@@ -49,4 +49,4 @@ python3 source/build.py --report ../LucerumCarto/resources/report/brain/template
 ## Licences
 
 The page includes three.js and three-mesh-bvh (MIT) and the Poppins font (SIL Open Font License); their
-notices are in the page's source. Everything else is © Lucerum Inc.
+notices are in the page's source. Everything else is © 2026 Lucerum, Inc. All rights reserved.

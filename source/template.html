@@ -7,9 +7,12 @@ try { document.documentElement.dataset.theme = localStorage.getItem("brainAtlasT
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LucerumCarto · Brain Atlas</title>
+<meta name="copyright" content="© 2026 Lucerum, Inc. All rights reserved.">
+<meta name="author" content="Lucerum, Inc.">
 <!--
-  Prototype: the brain explorer for the help page and the HTML view. build.py writes Carto's ICBM152 anatomy and
-  AAL atlas into this page (gzip, base64). Drawn with three.js and three-mesh-bvh (both MIT).
+  LucerumCarto Brain Atlas. © 2026 Lucerum, Inc. All rights reserved. https://lucerum.ai
+  build.py writes Carto's ICBM152 anatomy and AAL atlas into this page (gzip, base64). Drawn with three.js and
+  three-mesh-bvh (both MIT); their notices and the Poppins font's follow.
 -->
 <style>
 /*__FONTS__*/
@@ -92,6 +95,17 @@ input { font: inherit; }
 #search::placeholder { color: var(--ink3); }
 #search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--accentSoft); }
 #scroll { flex: 1; overflow-y: auto; padding: 4px 8px 16px; }
+/*  the copyright line, as Carto's About and sign-in pages word it (Globals.softwareCompanyName) */
+#legal { border-top: 1px solid var(--line); padding: 8px 14px 10px; color: var(--ink3); font-size: 10.5px; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+#legal a, #legal button { color: var(--ink2); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+#legal a:hover, #legal button:hover { color: var(--primary); }
+#credits { position: fixed; z-index: 40; width: 300px; padding: 14px 16px; border-radius: 12px; font-size: 12px; line-height: 1.55; color: var(--ink2); display: none; }
+#credits.show { display: block; }
+#credits h4 { margin: 0 0 6px; font-size: 12px; color: var(--ink); font-weight: 600; }
+#credits p { margin: 0 0 6px; }
+#legalPresent { display: none; position: absolute; right: 16px; bottom: 6px; color: var(--ink3); font-size: 10.5px; pointer-events: none; }
+#app.present #legalPresent { display: block; }
+#app.present #scale { bottom: 28px; }
 #sortWrap { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; }
 #sortWrap > span { color: var(--ink3); font-size: 11px; font-weight: 500; }
 #sort { flex: 1; display: flex; background: var(--frame); border-radius: 99px; padding: 3px; }
@@ -321,7 +335,14 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
     <div id="searchWrap"><input id="search" placeholder="Search areas, networks, functions" autocomplete="off"></div>
     <div id="sortWrap"><span>Sort</span><div id="sort"></div></div>
     <div id="scroll"></div>
+    <footer id="legal"><span>© 2026 Lucerum, Inc. All rights reserved.</span><a href="https://lucerum.ai" target="_blank" rel="noopener">lucerum.ai</a><button id="bCredits">Credits</button></footer>
   </aside>
+  <div id="credits" class="glass" role="dialog" aria-label="Credits">
+    <h4>LucerumCarto Brain Atlas</h4>
+    <p>© 2026 Lucerum, Inc. All rights reserved.</p>
+    <p>Anatomy: the ICBM152 template brain and the AAL atlas, as Carto uses them.</p>
+    <p>Built with three.js and three-mesh-bvh (MIT licence) and the Poppins font (SIL Open Font Licence); their notices are in this page's source.</p>
+  </div>
   <main id="stage">
     <div id="loading">Loading the brain…</div>
     <svg id="names"></svg>
@@ -355,6 +376,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
       <div class="note">Cuts the cortex and the cerebellum away; the deep structures stay whole.</div>
     </div>
     <div id="legend" class="glass"></div>
+    <div id="legalPresent">© 2026 Lucerum, Inc. All rights reserved.</div>
     <div id="scale"><span id="scaleTxt">20 mm</span><i id="scaleBar" style="width:60px"></i></div>
     <div id="tip" class="glass"></div>
     <div id="toast" class="glass"></div>
@@ -1288,7 +1310,23 @@ function setExplode(on) {
 }
 function setNames(on) { S.names = on; $("#bNames").classList.toggle("on", on); $("#cNames").checked = on; namesDirty = true; writeHash(); }
 $$("#colour button").forEach((b) => b.onclick = () => { S.colour = b.dataset.c; $$("#colour button").forEach((x) => x.classList.toggle("on", x === b)); refresh(); });
-$("#bShot").onclick = () => { const a = document.createElement("a"); a.download = "brain.png"; renderer.render(scene, camera); a.href = renderer.domElement.toDataURL("image/png"); a.click(); };
+//  A saved image carries the copyright line in its lower corner.
+$("#bShot").onclick = () => {
+  renderer.render(scene, camera);
+  const src = renderer.domElement, c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
+  const g = c.getContext("2d"), px = renderer.getPixelRatio(), dark = document.documentElement.dataset.theme === "dark";
+  g.fillStyle = dark ? "#26272B" : "#F7F8FC"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0);   // on the stage's middle tone
+  g.font = `${11 * px}px Poppins, sans-serif`; g.textAlign = "right"; g.textBaseline = "bottom";
+  g.fillStyle = dark ? "rgba(224,224,224,.7)" : "rgba(37,34,76,.55)";
+  g.fillText("LucerumCarto Brain Atlas · © 2026 Lucerum, Inc. All rights reserved.", c.width - 14 * px, c.height - 10 * px);
+  const a = document.createElement("a"); a.download = "brain.png"; a.href = c.toDataURL("image/png"); a.click();
+};
+$("#bCredits").onclick = (e) => {
+  const box = $("#credits"), r = e.currentTarget.getBoundingClientRect();
+  box.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 316))}px`; box.style.bottom = `${innerHeight - r.top + 8}px`;
+  box.classList.toggle("show"); e.stopPropagation();
+};
+document.addEventListener("click", (e) => { if (!e.target.closest("#credits")) $("#credits").classList.remove("show"); });
 $("#bShare").onclick = async () => { writeHash(true); try { await navigator.clipboard.writeText(location.href); toast("Link copied"); } catch { toast("Copy the address to share this view"); } };
 function toast(t) { const e = $("#toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => e.style.opacity = 0, 1500); }
 addEventListener("keydown", (e) => {
