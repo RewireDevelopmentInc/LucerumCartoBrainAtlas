@@ -1,0 +1,1266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LucerumCarto · Brain Atlas</title>
+<!--
+  Prototype: the brain explorer for the help page and the HTML view. build.py writes Carto's ICBM152 anatomy and
+  AAL atlas into this page (gzip, base64). Drawn with three.js and three-mesh-bvh (both MIT).
+-->
+<style>
+/*__FONTS__*/
+/* Carto's look: qml/Style/ThemeColors.qml (primary, type, frame, card head), Poppins as in the app. */
+:root {
+  --primary: #2E61DB; --primary75: #6288E4; --primary25: #CBD7F6; --primary10: #E6EEF8; --primaryDeep: #12337C;
+  --ink: #25224C; --ink2: #5C5979; --ink3: #9290A5; --line: #E3E6EE; --lineSoft: #EEF0F5;
+  --frame: #EEF1FA; --card: #FFFFFF; --side2: #F1F5FB; --head: #E6EAF5;
+  --accent: var(--primary); --accentSoft: rgba(46,97,219,.12);
+  --shadow: 0 1px 2px rgba(37,34,76,.05), 0 6px 20px rgba(37,34,76,.06);
+  --font: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.5 var(--font); color: var(--ink); background: var(--frame); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+input { font: inherit; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(37,34,76,.22) padding-box; border: 2px solid transparent; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(37,34,76,.38); }
+
+#app { position: absolute; inset: 0; display: grid; grid-template-columns: 340px 1fr; grid-template-rows: 64px 1fr; gap: 12px; padding: 0 12px 12px; }
+/* top bar: on the frame, as Carto's page head */
+#bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 4px; z-index: 3; }
+#logo { display: flex; align-items: center; gap: 14px; width: 324px; white-space: nowrap; }
+#logo img { height: 26px; display: block; }
+#logo b { font-size: 22px; font-weight: 700; color: var(--primary); letter-spacing: -.2px; padding-left: 14px; border-left: 1px solid #C9CCD2; line-height: 28px; }
+#logo small { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 3px; box-shadow: var(--shadow); }
+.pill > span { color: var(--ink3); font-size: 11.5px; font-weight: 500; padding: 0 6px 0 10px; }
+.pill button { padding: 5px 13px; border-radius: 99px; color: var(--ink2); font-weight: 500; white-space: nowrap; }
+.pill button:hover { color: var(--primary); }
+.pill button.on { background: var(--primary); color: #fff; }
+.grow { flex: 1; }
+.tbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 99px; color: var(--ink); font-weight: 500; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tbtn:hover { border-color: var(--primary75); color: var(--primary); }
+.tbtn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tbtn svg { width: 17px; height: 17px; }
+.tbtn kbd { font: 10.5px var(--font); color: inherit; opacity: .6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+#bar { min-width: 0; }
+#bar .tbtn { white-space: nowrap; }
+@media (max-width: 1560px) { .tbtn kbd { display: none; } .tbtn { padding: 0 12px; } }
+@media (max-width: 1280px) { #bExplode, #bNames, #bTours, #bPresent { font-size: 0; gap: 0; } }
+
+/* sidebar: a white card */
+#side { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; z-index: 2; }
+#tabs { display: flex; gap: 4px; padding: 6px; margin: 12px 12px 0; background: var(--frame); border-radius: 99px; }
+#tabs button { flex: 1; padding: 6px 10px; color: var(--ink2); font-weight: 500; border-radius: 99px; }
+#tabs button:hover { color: var(--primary); }
+#tabs button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(37,34,76,.12); }
+#searchWrap { padding: 12px 12px 6px; }
+#search { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--line); border-radius: 99px; background: var(--card) no-repeat 12px 50%; color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%239290A5' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E"); outline: none; }
+#search::placeholder { color: var(--ink3); }
+#search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--accentSoft); }
+#scroll { flex: 1; overflow-y: auto; padding: 4px 8px 16px; }
+#sortWrap { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; }
+#sortWrap > span { color: var(--ink3); font-size: 11px; font-weight: 500; }
+#sort { flex: 1; display: flex; background: var(--frame); border-radius: 99px; padding: 3px; }
+#sort button { flex: 1; padding: 4px 6px; border-radius: 99px; color: var(--ink2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+#sort button:hover { color: var(--primary); }
+#sort button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(37,34,76,.12); }
+.sec { color: var(--ink3); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; padding: 14px 8px 4px; }
+.grp > .gh { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 10px; text-align: left; }
+.gh:hover { background: var(--side2); }
+.gh .chev { width: 14px; color: var(--ink3); transition: transform .15s; flex: none; }
+.grp.open > .gh .chev { transform: rotate(90deg); }
+.gh .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.gh .t { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh .t i { font-style: normal; color: var(--ink3); font-weight: 400; margin-left: 6px; }
+.gh .n { color: var(--ink3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gh .go { color: var(--primary); opacity: 0; font-size: 12px; }
+.gh:hover .go { opacity: 1; }
+.kids { display: none; padding-left: 22px; }
+.grp.open > .kids { display: block; }
+.ar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 8px; text-align: left; }
+.ar:hover, .ar.hov { background: var(--side2); }
+.ar.sel { background: var(--primary10); color: var(--primary); font-weight: 500; }
+.ar .sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ar .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar .s { color: var(--ink3); font-size: 11.5px; }
+
+/* sheet */
+.crumb { display: flex; align-items: center; gap: 6px; padding: 10px 8px 2px; color: var(--ink3); font-size: 12px; }
+.crumb button:hover { color: var(--primary); }
+.sheet { padding: 4px 8px; }
+.sheet h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.2px; margin: 6px 0 2px; font-weight: 700; color: var(--primary); }
+.sheet .sub { color: var(--ink2); margin-bottom: 10px; }
+.sheet .tag { display: inline-block; font-weight: 600; font-size: 12px; padding: 2px 10px; border-radius: 99px; margin: 2px 0 8px; }
+.sheet p { margin: 8px 0; color: var(--ink); }
+.kv { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; margin: 10px 0; font-size: 12.5px; background: var(--frame); border-radius: 10px; padding: 10px 12px; }
+.kv > span:nth-child(odd) { color: var(--ink2); }
+.acts { display: flex; gap: 6px; margin: 12px 0 8px; flex-wrap: wrap; }
+.act { padding: 6px 14px; border-radius: 99px; background: var(--card); border: 1px solid var(--primary75); color: var(--primary); font-weight: 500; font-size: 12.5px; }
+.act:hover { background: var(--primary10); }
+.act.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+details { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; overflow: hidden; }
+summary { list-style: none; display: flex; justify-content: space-between; padding: 9px 12px; cursor: pointer; font-weight: 600; background: var(--head); }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "›"; color: var(--ink2); transform: rotate(90deg); transition: transform .15s; }
+details:not([open]) summary::after { transform: none; }
+summary .c { color: var(--ink2); font-weight: 400; margin-left: 6px; flex: 1; }
+details > div { padding: 10px 12px 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { padding: 3px 10px; border-radius: 99px; background: var(--frame); border: 1px solid transparent; font-size: 12px; }
+button.chip:hover { border-color: var(--primary75); color: var(--primary); }
+.chip .d { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.bar { display: grid; grid-template-columns: 1fr 30px; align-items: center; gap: 2px 8px; width: 100%; text-align: left; padding: 3px 0; }
+.bar .l { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .v { grid-row: 1 / 3; grid-column: 2; text-align: right; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.bar .tr { height: 6px; background: var(--frame); border-radius: 3px; overflow: hidden; }
+.bar .tr i { display: block; height: 100%; border-radius: 3px; }
+.bar:hover .l { color: var(--primary); }
+
+/* stage: a white card, as Carto's 3D views */
+#stage { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: radial-gradient(110% 90% at 50% 42%, #FFFFFF 0%, #F7F8FC 55%, #EDF0F8 100%); }
+#stage canvas { display: block; outline: none; }
+#overlay { position: absolute; inset: 0; pointer-events: none; }
+.ori { position: absolute; color: var(--ink3); font: 600 11px var(--font); letter-spacing: 1px; }
+#hintTop { position: absolute; top: 14px; left: 16px; color: var(--ink3); font-size: 12px; }
+#compass { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
+#compass button { width: 28px; height: 28px; border-radius: 8px; color: var(--ink2); font: 600 11px var(--font); background: var(--card); border: 1px solid var(--line); }
+#compass button:hover { border-color: var(--primary75); color: var(--primary); }
+#compass button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+#display { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
+.glass { background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); box-shadow: var(--shadow); }
+#display > button { padding: 8px 14px; border-radius: 99px; font-weight: 500; }
+#display > button:hover { color: var(--primary); border-color: var(--primary75); }
+#menu { position: absolute; left: 14px; bottom: 60px; width: 270px; padding: 12px 14px; display: none;
+  background: rgba(255,255,255,.72); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+#menu .seg { background: rgba(238,241,250,.75); }
+#menu.show { display: block; }
+#menu h4 { margin: 4px 0 6px; font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
+#menu .seg { display: flex; background: var(--frame); border-radius: 99px; padding: 3px; margin-bottom: 10px; }
+#menu .seg button { flex: 1; padding: 5px; border-radius: 99px; color: var(--ink2); font-weight: 500; }
+#menu .seg button.on { background: var(--primary); color: #fff; }
+#menu label { display: flex; align-items: center; justify-content: space-between; padding: 5px 2px; color: var(--ink); cursor: pointer; }
+#menu label kbd { font: 10.5px var(--font); color: var(--ink3); }
+#menu input[type=checkbox] { accent-color: var(--primary); margin-right: 8px; }
+#menu input[type=range] { width: 100%; accent-color: var(--primary); }
+#scale { position: absolute; right: 16px; bottom: 18px; color: var(--ink2); font-size: 11px; text-align: right; }
+#scale i { display: block; height: 6px; border: 1px solid var(--ink2); border-top: 0; margin-top: 3px; margin-left: auto; }
+#legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; max-width: 60%; padding: 8px 14px; font-size: 11.5px; }
+#legend:empty { display: none; }
+#legend span { display: inline-flex; align-items: center; gap: 6px; }
+#legend .d { width: 9px; height: 9px; border-radius: 3px; }
+#legend .grad { width: 120px; height: 8px; border-radius: 4px; }
+#legend .cnt { gap: 4px; font-variant-numeric: tabular-nums; }
+#tip { position: absolute; padding: 8px 12px; pointer-events: none; opacity: 0; transition: opacity .1s; max-width: 280px; font-size: 12px; z-index: 5; }
+#tip b { display: block; font-size: 12.5px; font-weight: 600; color: var(--primary); }
+#tip span { color: var(--ink2); }
+#names { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s; }
+#names text { font: 500 11.5px var(--font); fill: var(--ink); paint-order: stroke; stroke: rgba(255,255,255,.9); stroke-width: 3px; }
+#names line { stroke: rgba(37,34,76,.45); stroke-width: 1; }
+#names circle { fill: var(--primary); stroke: #fff; stroke-width: 1.5; }
+#names g { pointer-events: auto; cursor: pointer; }
+#names g:hover text { fill: var(--primary); }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink2); font-size: 13px; }
+#foot { position: absolute; right: 16px; top: 46px; color: var(--ink3); font-size: 10.5px; text-align: right; display: none; }
+#toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 14px; opacity: 0; transition: opacity .2s; font-size: 12px; border-radius: 99px; }
+#menu .note { color: var(--ink3); font-size: 11px; margin: -2px 2px 8px; line-height: 1.4; }
+#menu input[type=range]:disabled { opacity: .35; }
+/* compare */
+.cmpSel { appearance: none; -webkit-appearance: none; padding: 6px 30px 6px 14px; border-radius: 99px; border: 1px solid var(--primary75); color: var(--primary); font: 500 12.5px var(--font); cursor: pointer; max-width: 100%;
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%232E61DB' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.cmpSel:hover { background-color: var(--primary10); }
+.swi { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+.lit { margin: 8px 8px 2px; padding: 8px 10px; border-radius: 10px; background: var(--primary10); color: var(--ink); font-size: 12px; line-height: 1.45; }
+.lit b { color: var(--primary); }
+/* tours */
+#tourMenu { position: absolute; top: 58px; right: 12px; width: 330px; max-height: calc(100vh - 90px); overflow-y: auto; padding: 8px; display: none; z-index: 20; }
+#tourMenu.show { display: block; }
+#tourMenu h4 { margin: 8px 10px 4px; font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
+.tm { display: grid; grid-template-columns: 10px 1fr; column-gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 10px; }
+.tm:hover { background: var(--primary10); }
+.tm:hover b { color: var(--primary); }
+.tm i { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 3px; margin-top: 6px; }
+.tm b { font-weight: 600; }
+.tm span { grid-column: 2; color: var(--ink2); font-size: 12px; }
+#tourCard { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(580px, calc(100% - 320px)); min-width: 360px; padding: 14px 18px 12px; display: none; z-index: 6; }
+#stage.touring #tourCard { display: block; }
+#stage.touring #legend, #stage.touring #hintTop { display: none; }
+.tc-top { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.tc-top span:first-child { color: #9732C2; }
+.tc-top span:last-child { color: var(--ink3); letter-spacing: .04em; }
+#tourCard h3 { margin: 3px 0 4px; font-size: 20px; line-height: 1.25; font-weight: 700; color: var(--primary); }
+#tourCard p { margin: 0 0 12px; max-height: 7.4em; overflow-y: auto; }
+.tc-nav { display: flex; align-items: center; gap: 8px; }
+.tc-prog { flex: 1; display: flex; gap: 4px; }
+.tc-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--primary25); }
+.tc-prog i.on { background: var(--primary); }
+.tc-nav .act:disabled { opacity: .35; cursor: default; }
+.tc-x { width: 30px; height: 30px; border-radius: 99px; color: var(--ink2); font-size: 14px; }
+.tc-x:hover { background: var(--primary10); color: var(--primary); }
+/* presentation */
+#caption { position: absolute; left: 20px; top: 64px; width: min(520px, 40%); padding: 18px 22px; display: none; z-index: 6; }
+#caption .k { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #9732C2; }
+#caption h3 { margin: 4px 0 6px; font-size: 30px; line-height: 1.2; font-weight: 700; color: var(--primary); }
+#caption p { margin: 0; font-size: 16px; line-height: 1.55; }
+#presentExit { display: none; position: absolute; left: 20px; top: 16px; padding: 7px 16px; border-radius: 99px; font-weight: 500; z-index: 7; }
+#presentExit:hover { color: var(--primary); }
+#app.present { grid-template-columns: 1fr; grid-template-rows: 1fr; gap: 0; padding: 0; }
+#app.present #bar, #app.present #side { display: none; }
+#app.present #stage { grid-column: 1; grid-row: 1; border-radius: 0; }
+#app.present #presentExit { display: block; }
+#app.present #hintTop { display: none; }
+#app.present #tourCard { width: min(860px, calc(100% - 340px)); padding: 22px 28px 18px; }
+#app.present #tourCard h3 { font-size: 30px; }
+#app.present #tourCard p { font-size: 17px; line-height: 1.55; max-height: 9em; }
+#app.present .tc-top { font-size: 13px; }
+#app.present #names text { font-size: 15px; }
+#app.present #tip { font-size: 15px; max-width: 380px; }
+#app.present #tip b { font-size: 17px; }
+#app.present #legend { font-size: 14px; }
+</style>
+<!--__LICENCES__-->
+<script type="importmap">__IMPORTMAP__</script>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div id="logo"><img src="__CARTO_LOGO__" alt="LucerumCarto"><b>Brain Atlas</b></div>
+    <div class="pill" id="colour"><span>Colour</span><button data-c="regions" class="on">Area colours</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
+    <div class="grow"></div>
+    <button class="tbtn" id="bExplode" title="Exploded view (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Explode <kbd>E</kbd></button>
+    <button class="tbtn" id="bNames" title="Names on the brain (N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h7M4 17h12"/><circle cx="19" cy="7" r="1.6"/></svg>Names <kbd>N</kbd></button>
+    <button class="tbtn" id="bTours" title="Guided tours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></svg>Tours</button>
+    <button class="tbtn" id="bPresent" title="Presentation mode (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>Present <kbd>P</kbd></button>
+    <button class="tbtn" id="bShot" title="Save image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></button>
+    <button class="tbtn" id="bShare" title="Copy a link to this view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+  </header>
+  <div id="tourMenu" class="glass"></div>
+  <aside id="side">
+    <nav id="tabs"><button data-tab="anatomy" class="on">Anatomy</button><button data-tab="networks">Networks</button></nav>
+    <div id="searchWrap"><input id="search" placeholder="Search areas, networks, functions" autocomplete="off"></div>
+    <div id="sortWrap"><span>Sort</span><div id="sort"></div></div>
+    <div id="scroll"></div>
+  </aside>
+  <main id="stage">
+    <div id="loading">Loading the brain…</div>
+    <svg id="names"></svg>
+    <div id="overlay">
+      <div class="ori" id="oT"></div><div class="ori" id="oB"></div><div class="ori" id="oL"></div><div class="ori" id="oR"></div>
+    </div>
+    <div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to centre</div>
+    <div id="compass">
+      <span></span><button data-v="superior" title="From above">S</button><span></span>
+      <button data-v="left" title="From the left">L</button><button data-v="anterior" title="From the front">A</button><button data-v="right" title="From the right">R</button>
+      <button data-v="posterior" title="From behind">P</button><button data-v="inferior" title="From below">I</button><button id="vReset" title="Reset the view">⟲</button>
+    </div>
+    <div id="display"><button class="glass" id="bDisplay">Display ▾</button></div>
+    <div id="menu" class="glass">
+      <h4>Hemisphere</h4>
+      <div class="seg" id="hemi"><button data-h="both" class="on">Both</button><button data-h="L">Left</button><button data-h="R">Right</button></div>
+      <h4>Show</h4>
+      <label><span><input type="checkbox" id="cCortex" checked>Cortex</span><kbd>C</kbd></label>
+      <div style="padding:0 2px 6px"><input type="range" id="rOpacity" min="10" max="100" value="100"></div>
+      <label><span><input type="checkbox" id="cDeep" checked>Deep structures</span></label>
+      <label><span><input type="checkbox" id="cCereb" checked>Cerebellum</span></label>
+      <label><span><input type="checkbox" id="cStem" checked>Brainstem</span></label>
+      <h4 style="margin-top:10px">View aids</h4>
+      <label><span><input type="checkbox" id="cExplode">Exploded view</span><kbd>E</kbd></label>
+      <label><span><input type="checkbox" id="cNames">Names on the brain</span><kbd>N</kbd></label>
+      <label><span><input type="checkbox" id="cSpin">Turn slowly</span></label>
+      <label><span><input type="checkbox" id="cArcs" checked>Network lines</span></label>
+      <h4 style="margin-top:10px">Cut through</h4>
+      <div class="seg" id="cutAxis"><button data-x="off" class="on">Off</button><button data-x="cor">Front</button><button data-x="axi">Top</button><button data-x="sag">Left</button></div>
+      <div style="padding:0 2px 6px"><input type="range" id="rCut" min="2" max="98" value="50" disabled></div>
+      <div class="note">Cuts the cortex and the cerebellum away; the deep structures stay whole.</div>
+    </div>
+    <div id="legend" class="glass"></div>
+    <div id="scale"><span id="scaleTxt">20 mm</span><i id="scaleBar" style="width:60px"></i></div>
+    <div id="tip" class="glass"></div>
+    <div id="toast" class="glass"></div>
+    <div id="tourCard" class="glass"><div class="tc-top"><span id="tcKick"></span><span id="tcStep"></span></div><h3 id="tcTitle"></h3><p id="tcText"></p>
+      <div class="tc-nav"><button class="act" id="tcPrev">← Back</button><div class="tc-prog" id="tcProg"></div><button class="act on" id="tcNext">Next →</button><button class="tc-x" id="tcExit" title="End the tour (Esc)">✕</button></div></div>
+    <div id="caption" class="glass"></div>
+    <button id="presentExit" class="glass">Leave presentation · P</button>
+  </main>
+</div>
+
+<script id="data" type="application/octet-stream">__DATA_GZ__</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+//  ── data ──
+const gz = await (await fetch("data:application/octet-stream;base64," + $("#data").textContent.trim())).blob();
+const D = JSON.parse(await new Response(gz.stream().pipeThrough(new DecompressionStream("gzip"))).text());
+$("#data").remove();
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const typed = (s, T) => { const b = bytes(s); return new T(b.buffer, 0, b.byteLength / T.BYTES_PER_ELEMENT); };
+const A = D.areas, NETS = D.networks;
+const areaIdx = Object.fromEntries(A.map((a, i) => [a.name, i]));
+const netById = Object.fromEntries(NETS.map((n) => [n.id, n]));
+const netsOf = A.map(() => []);
+NETS.forEach((n) => n.areas.forEach((x) => netsOf[areaIdx[x]].push(n.id)));
+const DIVC = ["#5B8DEF", "#E5739A", "#4FC3A1", "#F2B84B", "#9B7BEA", "#4CB8D9", "#EE8B5A", "#8BC34A"];
+const divColour = Object.fromEntries(D.divisions.map((d, i) => [d, DIVC[i % DIVC.length]]));
+const netColour = Object.fromEntries(NETS.map((n, i) => [n.id, new THREE.Color().setHSL((0.6 + i * 0.618034) % 1, 0.7, 0.58).getStyle()]));
+const TISSUE = { hemi: "#C9AE9C", cerebellum: "#B89C8C", brainstem: "#AE9488", deep: "#B4988A", nucleus: "#A88C80" };
+const SIDE = { L: "Left", R: "Right", M: "Midline" };
+const KIND = { cortex: "Cortex", subcortical: "Deep structure", cerebellum: "Cerebellum" };
+//  MNI (x right, y forward, z up) to three (y up): (x, z, -y), a proper rotation.
+const toV = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
+
+//  ── renderer ──
+const stage = $("#stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 6000);
+//  Light rides with the camera: the brain is always lit from over the viewer's left shoulder.
+const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(-0.5, 0.8, 1);
+const fill = new THREE.DirectionalLight(0xbfd0ff, 0.55); fill.position.set(0.9, -0.3, 0.4);
+camera.add(key, fill); scene.add(camera);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.09; controls.minDistance = 90; controls.maxDistance = 1600;
+controls.rotateSpeed = 0.8;
+
+//  ── colour state: one texel per area (index 0 = the piece's own tissue), read in the vertex shader, so colours
+//  blend across area borders and every change fades on the GPU's side of a 167-texel upload ──
+const W = A.length + 1;
+const stateData = new Float32Array(W * 4), fxData = new Float32Array(W * 4);
+const stateTex = new THREE.DataTexture(stateData, W, 1, THREE.RGBAFormat, THREE.FloatType);
+const fxTex = new THREE.DataTexture(fxData, W, 1, THREE.RGBAFormat, THREE.FloatType);
+for (const t of [stateTex, fxTex]) { t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; }
+const shared = { uState: { value: stateTex }, uFx: { value: fxTex }, uW: { value: W }, uAccent: { value: new THREE.Color("#6288E4") } };
+//  Carto's brand gradient (ThemeColors.cartoGradient*) as a faint rim light: blue on the upper edges, purple below.
+shared.uRim = { value: 1 }; shared.uRimA = { value: new THREE.Color("#3B5BD8") }; shared.uRimB = { value: new THREE.Color("#9235C3") };
+shared.uCap = { value: new THREE.Color("#E4D8CF") };
+//  The cut: one plane in world space, on the cortex and the cerebellum only, so the deep structures stay whole.
+const CUT_KINDS = new Set(["hemi", "cerebellum"]);
+const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 1e5);
+renderer.localClippingEnabled = true;
+const cur = A.map((a) => ({ c: new THREE.Color(a.color), a: 1, lift: 0, hov: 0 }));
+const tgt = A.map((a) => ({ c: new THREE.Color(a.color), a: 1, lift: 0, hov: 0 }));
+
+function material(pass, tissue, cut) {
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.5, ior: 1.38,
+    transparent: pass === 1, depthWrite: pass === 0 });
+  if (cut) m.clippingPlanes = [cutPlane];
+  const own = { uTissue: { value: new THREE.Vector4(...new THREE.Color(tissue).toArray(), 1) }, uPass: { value: pass } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared, own);
+    sh.vertexShader = `attribute float fold; attribute float region; varying float vFold; varying vec4 vRC; varying float vLift;
+      uniform sampler2D uState; uniform sampler2D uFx; uniform float uW; uniform vec4 uTissue;\n` + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      vFold = fold;
+      vec2 uvS = vec2((region + 0.5) / uW, 0.5);
+      vec4 st = texture(uState, uvS), fx = texture(uFx, uvS);
+      vRC = region < 0.5 ? uTissue : st;
+      vLift = region < 0.5 ? 0.0 : fx.r + 0.55 * fx.g;`);
+    sh.fragmentShader = `varying float vFold; varying vec4 vRC; varying float vLift; uniform vec3 uAccent; uniform float uPass;
+      uniform float uRim; uniform vec3 uRimA; uniform vec3 uRimB; uniform vec3 uCap;\n` + sh.fragmentShader
+      .replace("vec4 diffuseColor = vec4( diffuse, opacity );", `vec4 diffuseColor = vec4( gl_FrontFacing ? vRC.rgb : uCap, vRC.a * opacity );
+        if (uPass < 0.5 && diffuseColor.a < 0.995) discard;
+        if (uPass > 0.5 && (diffuseColor.a >= 0.995 || diffuseColor.a < 0.01)) discard;`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        totalEmissiveRadiance += uAccent * (0.30 * vLift);
+        if (gl_FrontFacing) {
+          float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          totalEmissiveRadiance += mix(uRimB, uRimA, clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * (0.42 * uRim * rimF);
+        }`)
+      .replace("#include <aomap_fragment>", `
+        reflectedLight.directDiffuse *= 1.0 - 0.50 * vFold;
+        reflectedLight.indirectDiffuse *= 1.0 - 0.80 * vFold;
+        reflectedLight.directSpecular *= 1.0 - 0.70 * vFold;
+        reflectedLight.indirectSpecular *= 1.0 - 0.85 * vFold;
+        #include <aomap_fragment>`);
+  };
+  m.customProgramCacheKey = () => "brain";
+  m.userData.own = own;
+  return m;
+}
+
+//  ── the pieces: each drawn twice, its solid parts and then its see-through parts ──
+const root = new THREE.Group(); scene.add(root);
+const pieces = [], pickables = [];
+const piecesOf = A.map(() => []);            // the pieces that draw each area
+for (const P of D.pieces) {
+  const p = typed(P.pos, Int16Array), n = typed(P.nrm, Int8Array), f = typed(P.fold, Uint8Array), rg = typed(P.reg, Uint8Array);
+  const v = new Float32Array(p.length), nn = new Float32Array(n.length);
+  for (let k = 0; k < p.length; k += 3) {
+    v[k] = p[k] / D.posScale; v[k + 1] = p[k + 2] / D.posScale; v[k + 2] = -p[k + 1] / D.posScale;
+    nn[k] = n[k] / 127; nn[k + 1] = n[k + 2] / 127; nn[k + 2] = -n[k + 1] / 127;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(v, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nn, 3));
+  g.setAttribute("fold", new THREE.BufferAttribute(f, 1, true));
+  g.setAttribute("region", new THREE.BufferAttribute(new Float32Array(rg), 1));
+  g.setIndex(new THREE.BufferAttribute(typed(P.idx, P.wide ? Uint32Array : Uint16Array), 1));
+  g.computeBoundsTree();
+  const solid = new THREE.Mesh(g, material(0, TISSUE[P.kind], CUT_KINDS.has(P.kind)));
+  const glass = new THREE.Mesh(g, material(1, TISSUE[P.kind], CUT_KINDS.has(P.kind)));
+  glass.renderOrder = 2; glass.raycast = () => {};
+  const grp = new THREE.Group(); grp.add(solid, glass);
+  grp.userData = { P, off: toV(P.offset), solid, glass, reg: rg, tissue: { c: new THREE.Color(TISSUE[P.kind]), a: 1 }, tissueT: { c: new THREE.Color(TISSUE[P.kind]), a: 1 } };
+  solid.userData.piece = grp;
+  P.mesh = grp;
+  P.regions.forEach((r) => piecesOf[r].push(grp));
+  root.add(grp); pieces.push(grp); pickables.push(solid);
+}
+const brainBox = new THREE.Box3().setFromObject(root);
+const C = brainBox.getCenter(new THREE.Vector3());
+root.position.copy(C).negate();
+const maxOff = Math.max(...pieces.map((m) => m.userData.off.length()));
+pieces.forEach((m) => m.userData.delay = 0.25 * (m.userData.P.kind === "hemi" ? 0 : m.userData.off.length() / maxOff));
+const B0 = brainBox.clone().translate(root.position);      // the assembled brain, in world space
+const AV = A.map((a) => toV(a.centre));                    // each area's centre, in the root's space
+
+//  ── a soft shadow under the brain: it follows the explode, and fades as the camera goes down to its level ──
+let yA = Infinity, yE = Infinity;
+for (const g of pieces) {
+  const geo = g.userData.solid.geometry; geo.computeBoundingBox();
+  yA = Math.min(yA, geo.boundingBox.min.y); yE = Math.min(yE, geo.boundingBox.min.y + g.userData.off.y);
+}
+yA += root.position.y - 4; yE += root.position.y - 4;
+const shadowCanvas = document.createElement("canvas"); shadowCanvas.width = shadowCanvas.height = 256;
+{
+  const g = shadowCanvas.getContext("2d"), r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, "rgba(37,34,76,0.30)"); r.addColorStop(0.5, "rgba(37,34,76,0.12)"); r.addColorStop(1, "rgba(37,34,76,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+}
+const shadowTex = new THREE.CanvasTexture(shadowCanvas); shadowTex.colorSpace = THREE.SRGBColorSpace;
+const bsize = brainBox.getSize(new THREE.Vector3());
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(bsize.x * 1.5, bsize.z * 1.3),
+  new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, toneMapped: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = -1; scene.add(shadow);
+
+//  ── network lines: a chosen network's areas joined by the shortest tree through their centres, with a pulse
+//  running along each line. They show which areas belong together, not measured connections. ──
+const SEG = 20;
+//  Each line segment is a ribbon two triangles wide, turned to face the screen: WebGL draws plain lines 1 px wide.
+const arcMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 2.6 * renderer.getPixelRatio() } },
+  vertexShader: `attribute vec3 other; attribute float side; attribute float endp; attribute float along; attribute vec4 col;
+    uniform vec2 uRes; uniform float uWidth; varying float vAlong; varying vec4 vCol;
+    void main() {
+      vAlong = along; vCol = col;
+      vec4 pa = projectionMatrix * modelViewMatrix * vec4(position, 1.0), pb = projectionMatrix * modelViewMatrix * vec4(other, 1.0);
+      vec2 d = (pb.xy / pb.w - pa.xy / pa.w) * uRes;
+      vec2 n = length(d) > 1e-6 ? normalize(vec2(-d.y, d.x)) : vec2(0.0, 1.0);
+      vec4 q = endp > 0.5 ? pb : pa;
+      q.xy += n * side * uWidth / uRes * q.w;
+      gl_Position = q;
+    }`,
+  fragmentShader: `uniform float uTime; uniform float uFade; varying float vAlong; varying vec4 vCol;
+    void main() {
+      float p = fract(vAlong - uTime * 0.45), pulse = exp(-p * 12.0);
+      gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), 0.35 * pulse), vCol.a * uFade * min(1.0, 0.7 + 0.6 * pulse));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+const dotMat = new THREE.ShaderMaterial({
+  uniforms: { uFade: arcMat.uniforms.uFade, uPx: { value: renderer.getPixelRatio() } },
+  vertexShader: `attribute vec4 col; uniform float uPx; varying vec4 vCol;
+    void main() { vCol = col; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 12.0 * uPx; }`,
+  fragmentShader: `uniform float uFade; varying vec4 vCol;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;
+      gl_FragColor = vec4(d > 0.42 ? vCol.rgb * 0.7 : d > 0.28 ? vec3(1.0) : vCol.rgb, uFade * smoothstep(0.5, 0.45, d));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthTest: false, depthWrite: false });
+const arcGeo = new THREE.BufferGeometry(), dotGeo = new THREE.BufferGeometry();
+const arcs = new THREE.Mesh(arcGeo, arcMat), dots = new THREE.Points(dotGeo, dotMat);
+arcs.frustumCulled = dots.frustumCulled = false; arcs.renderOrder = 6; dots.renderOrder = 7;
+root.add(arcs, dots);
+let arcEdges = [], arcNodes = [], arcKey = "";
+const areaShown = (r) => (S.hemi === "both" || A[r].side === S.hemi || A[r].side === "M") && (!piecesOf[r][0] || pieceVisible(piecesOf[r][0].userData.P));
+function arcSets() {
+  if (!S.arcs || !S.sel) return [];
+  const ids = (n) => netById[n].areas.map((x) => areaIdx[x]).filter((r) => r !== undefined && areaShown(r));
+  if (S.sel.t === "net") return [[ids(S.sel.id), netColour[S.sel.id]]];
+  if (S.sel.t === "cmp") return [[ids(S.sel.a), CMP.a], [ids(S.sel.b), CMP.b]];
+  return [];
+}
+function rebuildArcs() {
+  const sets = arcSets(), key = JSON.stringify(sets);
+  if (key === arcKey) return;
+  arcKey = key; arcEdges = []; arcNodes = [];
+  for (const [ids, colour] of sets) {
+    if (!ids.length) continue;
+    //  deepened towards Carto's type colour, so a pale network still reads as a line on the white stage
+    const c = new THREE.Color(colour).lerp(new THREE.Color("#25224C"), 0.3), inT = [ids[0]], rest = new Set(ids.slice(1));
+    while (rest.size) {           // Prim: the shortest tree through the centres
+      let best = null;
+      for (const u of inT) for (const v of rest) { const d = AV[u].distanceToSquared(AV[v]); if (!best || d < best[2]) best = [u, v, d]; }
+      arcEdges.push([best[0], best[1], c]); inT.push(best[1]); rest.delete(best[1]);
+    }
+    ids.forEach((r) => arcNodes.push([r, c]));
+  }
+  const ns = arcEdges.length * SEG, nv = ns * 4;      // four corners per segment: (start, end) x (one side, the other)
+  const along = new Float32Array(nv), col = new Float32Array(nv * 4), side = new Float32Array(nv), endp = new Float32Array(nv);
+  const index = new Uint32Array(ns * 6);
+  arcEdges.forEach(([u, v, c], e) => {
+    const phase = ((u * 37 + v * 11) % 97) / 97;
+    for (let s = 0; s < SEG; s++) {
+      const g = e * SEG + s;
+      for (let j = 0; j < 4; j++) {
+        const k = g * 4 + j, end = j >> 1;
+        along[k] = phase + (s + end) / SEG; side[k] = j & 1 ? 1 : -1; endp[k] = end;
+        col.set([c.r, c.g, c.b, 0.95], k * 4);
+      }
+      index.set([g * 4, g * 4 + 1, g * 4 + 2, g * 4 + 1, g * 4 + 3, g * 4 + 2], g * 6);
+    }
+  });
+  arcGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  arcGeo.setAttribute("other", new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  arcGeo.setAttribute("along", new THREE.BufferAttribute(along, 1));
+  arcGeo.setAttribute("side", new THREE.BufferAttribute(side, 1));
+  arcGeo.setAttribute("endp", new THREE.BufferAttribute(endp, 1));
+  arcGeo.setAttribute("col", new THREE.BufferAttribute(col, 4));
+  arcGeo.setIndex(new THREE.BufferAttribute(index, 1));
+  const dcol = new Float32Array(arcNodes.length * 4);
+  arcNodes.forEach(([, c], k) => dcol.set([c.r, c.g, c.b, 1], k * 4));
+  dotGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(arcNodes.length * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  dotGeo.setAttribute("col", new THREE.BufferAttribute(dcol, 4));
+  arcMat.uniforms.uFade.value = 0;
+}
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), _q = new THREE.Vector3();
+const atArea = (r, out) => out.copy(AV[r]).add((piecesOf[r][0] || pieces[0]).position);
+function placeArcs() {
+  if (!arcEdges.length) return;
+  const pos = arcGeo.attributes.position.array, oth = arcGeo.attributes.other.array; let k = 0;
+  const bez = (t, out) => { const it = 1 - t; out[0] = it * it * _a.x + 2 * it * t * _q.x + t * t * _b.x;
+    out[1] = it * it * _a.y + 2 * it * t * _q.y + t * t * _b.y; out[2] = it * it * _a.z + 2 * it * t * _q.z + t * t * _b.z; return out; };
+  const p0 = [0, 0, 0], p1 = [0, 0, 0];
+  for (const [u, v] of arcEdges) {
+    atArea(u, _a); atArea(v, _b); _m.addVectors(_a, _b).multiplyScalar(0.5);
+    _q.subVectors(_m, C); const lift = 0.3 * _a.distanceTo(_b) + 4; _q.normalize().multiplyScalar(lift).add(_m);
+    for (let s = 0; s < SEG; s++) {
+      bez(s / SEG, p0); bez((s + 1) / SEG, p1);
+      for (let j = 0; j < 4; j++) { pos.set(p0, k); oth.set(p1, k); k += 3; }
+    }
+  }
+  arcGeo.attributes.position.needsUpdate = arcGeo.attributes.other.needsUpdate = true;
+  const dp = dotGeo.attributes.position.array;
+  arcNodes.forEach(([r], i) => { atArea(r, _a); dp.set([_a.x, _a.y, _a.z], i * 3); });
+  dotGeo.attributes.position.needsUpdate = true;
+}
+
+//  ── state ──
+const S = { colour: "regions", sel: null, hover: -1, explode: false, names: false, hemi: "both", show: { cortex: true, deep: true, cereb: true, stem: true },
+  opacity: 1, tab: "anatomy", q: "", focus: false, open: new Set(), sort: { anatomy: "groups", networks: "az" },
+  arcs: true, cut: { axis: "off", at: 0.5 }, present: false, light: null };
+//  Compare: the first network, the second, the areas both hold (Carto's primary, an orange apart from it, Carto's purple).
+const CMP = { a: "#2E61DB", b: "#F08A3C", both: "#9732C2" };
+let TOUR = null;
+let explodeT = 0, explodeV = 0, springK = 40;   // spring-driven 0..1; the opening assembles on a softer spring
+
+function members(sel) {
+  if (!sel) return null;
+  if (sel.t === "area") return new Set([sel.id]);
+  if (sel.t === "net") return new Set(netById[sel.id].areas.map((x) => areaIdx[x]));
+  if (sel.t === "div") return new Set(A.map((a, i) => (a.division === sel.id ? i : -1)).filter((i) => i >= 0));
+  if (sel.t === "cmp") return new Set([...netById[sel.a].areas, ...netById[sel.b].areas].map((x) => areaIdx[x]));
+  if (sel.t === "set") return new Set(sel.ids);
+}
+function areaColour(r) {
+  const a = A[r];
+  if (S.sel && S.sel.t === "cmp") {
+    const inA = netById[S.sel.a].areas.includes(a.name), inB = netById[S.sel.b].areas.includes(a.name);
+    return inA && inB ? CMP.both : inA ? CMP.a : inB ? CMP.b : TISSUE.hemi;
+  }
+  if (S.colour === "regions") return a.color;
+  if (S.colour === "divisions") return divColour[a.division];
+  if (S.colour === "tissue") return TISSUE[a.kind === "cortex" ? "hemi" : a.kind === "cerebellum" ? "cerebellum" : "deep"];
+  //  networks: the chosen network in its colour; with none chosen, how many networks hold each area
+  if (S.sel && S.sel.t === "net") return netById[S.sel.id].areas.includes(a.name) ? netColour[S.sel.id] : TISSUE.hemi;
+  return countColour(netsOf[r].length).getStyle();
+}
+//  Networks per area: 0 (in none of Carto's networks) to the most any area has, on one ramp.
+const MAXNETS = Math.max(...netsOf.map((x) => x.length));
+const RAMP = ["#2E3247", "#3F4F7A", "#4E78A6", "#56A3B0", "#8CC48F", "#D9CF6A", "#FFB347", "#FF7F50"];
+function countColour(n) {
+  const t = (n / MAXNETS) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(t));
+  return new THREE.Color(RAMP[i]).lerp(new THREE.Color(RAMP[i + 1]), t - i);
+}
+function pieceVisible(P) {
+  if (P.kind === "hemi") return S.show.cortex && (S.hemi === "both" || P.name.startsWith(S.hemi === "L" ? "Left" : "Right"));
+  const sideOk = S.hemi === "both" || !/-[LR]$/.test(P.name) || P.name.endsWith("-" + S.hemi);
+  if (P.kind === "cerebellum") return S.show.cereb;
+  if (P.kind === "brainstem") return S.show.stem;
+  return S.show.deep && sideOk;
+}
+const ghost = (c) => { const l = c.getHSL({}).l; return c.setHSL(0.62, 0.07, 0.32 + 0.45 * l); };
+//  Light up a search: each area scores one for its own text matching and one for every network holding it whose
+//  name, functions or RDoC sub-domains match; the brain shows the scores on one ramp.
+const HEAT = ["#CBD7F6", "#6288E4", "#2E61DB", "#9732C2"].map((c) => new THREE.Color(c));
+function heat(t) { const x = t * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(x)); return HEAT[i].clone().lerp(HEAT[i + 1], x - i); }
+function lightScores(q) {
+  if (!q || q.length < 3) return null;
+  const hit = (t) => !!t && String(t).toLowerCase().includes(q);
+  const nets = new Set(NETS.filter((n) => hit(n.name) || hit(n.abbr) || hit(n.tag) || n.functions.some(hit) || n.subdomains.some(hit)).map((n) => n.id));
+  const sc = A.map((a, r) => (hit(a.anatomy) || hit(a.name) || hit(a.short) || hit(a.text) || a.subdomains.some(hit) ? 1 : 0)
+    + netsOf[r].filter((id) => nets.has(id)).length);
+  return { sc, max: Math.max(...sc), n: sc.filter((x) => x > 0).length, nets: nets.size };
+}
+function refresh() {
+  const set = members(S.sel);
+  const L = (S.light = S.sel ? null : lightScores(S.q));
+  const lit = L && L.max > 0;
+  //  Focus: with a group chosen, or a deep area chosen, the rest becomes a faint ghost so the choice shows through.
+  const deepSel = S.sel && S.sel.t === "area" && A[S.sel.id].kind !== "cortex";
+  const ghostOthers = (!!set && (S.sel.t !== "area" || deepSel || S.focus)) || lit;
+  A.forEach((a, r) => {
+    const inSet = set ? set.has(r) : lit && L.sc[r] > 0, sideOk = S.hemi === "both" || a.side === S.hemi || a.side === "M";
+    const cortex = a.kind === "cortex";
+    let al = sideOk ? (cortex ? S.opacity : 1) : 0;
+    if (al && ghostOthers && !inSet) al = Math.min(al, cortex ? 0.1 : 0.15);
+    tgt[r].a = al;
+    if (!set && lit && L.sc[r] > 0) tgt[r].c.copy(heat(L.sc[r] / L.max)); else tgt[r].c.set(areaColour(r));
+    if (ghostOthers && !inSet) ghost(tgt[r].c);
+    tgt[r].lift = set ? (inSet ? (S.sel.t === "area" || S.sel.t === "set" ? 1 : 0.35) : 0) : inSet ? 0.15 + 0.45 * (L.sc[r] / L.max) : 0;
+  });
+  for (const grp of pieces) {
+    const P = grp.userData.P;
+    grp.userData.visible = pieceVisible(P);
+    const t = grp.userData.tissueT;
+    t.c.set(TISSUE[P.kind]); t.a = P.kind === "hemi" ? S.opacity : 1;
+    if (ghostOthers) { ghost(t.c); t.a = Math.min(t.a, P.kind === "hemi" ? 0.08 : 0.12); }
+  }
+  rebuildArcs(); legend(); writeHash(); caption(); namesDirty = true;
+}
+
+//  ── sidebar ──
+function areaRow(i, note) {
+  const a = A[i], sel = S.sel && S.sel.t === "area" && S.sel.id === i;
+  return `<button class="ar ${sel ? "sel" : ""}" data-area="${i}"><span class="sw" style="background:${a.color}"></span><span class="t">${esc(a.anatomy || a.name)}</span><span class="s">${esc(note || a.short)}</span></button>`;
+}
+//  The lists' orders. Anatomy: by division (the atlas's grouping), A to Z, front to back (MNI y of the area's centre),
+//  or largest first; networks: A to Z, or most areas first.
+const SORTS = {
+  anatomy: [["groups", "Groups"], ["az", "A–Z"], ["ap", "Front → back"], ["size", "Size"]],
+  networks: [["az", "A–Z"], ["size", "Size"]],
+};
+const label = (a) => a.anatomy || a.name;
+const byName = (x, y) => label(A[x]).localeCompare(label(A[y])) || A[x].side.localeCompare(A[y].side);
+function renderSort() {
+  $("#sort").innerHTML = SORTS[S.tab].map(([k, t]) => `<button data-sort="${k}" class="${S.sort[S.tab] === k ? "on" : ""}">${t}</button>`).join("");
+}
+const has = (t) => !S.q || t.toLowerCase().includes(S.q);
+function renderSide() {
+  const el = $("#scroll");
+  $("#sortWrap").style.display = S.sel ? "none" : "";
+  renderSort();
+  if (S.sel) { el.innerHTML = sheet(); el.scrollTop = 0; return; }
+  let h = "";
+  if (S.tab === "anatomy" && S.sort.anatomy === "groups") {
+    const blocks = [["Cortex", (a) => a.kind === "cortex"], ["Deep structures", (a) => a.kind === "subcortical"], ["Cerebellum", (a) => a.kind === "cerebellum"]];
+    for (const [title, pred] of blocks) {
+      const divs = D.divisions.filter((d) => A.some((a) => a.division === d && pred(a)));
+      let part = "";
+      for (const d of divs) {
+        const ids = A.map((a, i) => i).filter((i) => A[i].division === d && pred(A[i]) && has(`${d} ${A[i].name} ${A[i].short} ${A[i].anatomy}`));
+        if (!ids.length) continue;
+        const key = title + d, open = S.q || S.open.has(key);
+        part += `<div class="grp ${open ? "open" : ""}"><button class="gh" data-toggle="${esc(key)}"><span class="chev">›</span><span class="sw" style="background:${divColour[d]}"></span>`
+          + `<span class="t">${esc(d)}</span><span class="n">${ids.length}</span><span class="go" data-div="${esc(d)}" title="Show this division">⤢</span></button><div class="kids">${ids.map((i) => areaRow(i)).join("")}</div></div>`;
+      }
+      if (part) h += `<div class="sec">${title}</div>${part}`;
+    }
+  } else if (S.tab === "anatomy") {
+    const ids = A.map((a, i) => i).filter((i) => has(`${A[i].division} ${A[i].name} ${A[i].short} ${A[i].anatomy}`));
+    if (S.sort.anatomy === "az") {
+      ids.sort(byName);
+      let letter = "";
+      for (const i of ids) {
+        const l = label(A[i])[0].toUpperCase();
+        if (l !== letter) { letter = l; h += `<div class="sec">${esc(l)}</div>`; }
+        h += areaRow(i);
+      }
+    } else if (S.sort.anatomy === "ap") {
+      ids.sort((x, y) => A[y].centre[1] - A[x].centre[1] || byName(x, y));
+      if (ids.length) h += `<div class="sec">Front</div>` + ids.map((i) => areaRow(i)).join("") + `<div class="sec">Back</div>`;
+    } else {
+      ids.sort((x, y) => A[y].volume - A[x].volume || byName(x, y));
+      if (ids.length) h += `<div class="sec">Largest first · cm³ in the template</div>` + ids.map((i) => areaRow(i, `${A[i].short} · ${(A[i].volume / 1000).toFixed(1)}`)).join("");
+    }
+  } else {
+    const order = S.sort.networks === "size" ? [...NETS].sort((x, y) => y.areas.length - x.areas.length || x.name.localeCompare(y.name))
+      : [...NETS].sort((x, y) => x.name.localeCompare(y.name));
+    h += `<div class="sec">Carto's networks · ${NETS.length}${S.sort.networks === "size" ? " · most areas first" : ""}</div>`;
+    for (const n of order) {
+      if (!has(`${n.name} ${n.abbr} ${n.tag} ${n.functions.join(" ")} ${n.subdomains.join(" ")} ${n.areas.join(" ")}`)) continue;
+      h += `<div class="grp"><button class="gh" data-net="${esc(n.id)}"><span class="chev" style="opacity:0">›</span><span class="sw" style="background:${netColour[n.id]}"></span>`
+        + `<span class="t">${esc(n.name)}<i>${esc(n.tag)}</i></span><span class="n">${n.areas.length}</span></button></div>`;
+    }
+  }
+  const L = lightScores(S.q);
+  const note = L && L.max ? `<div class="lit">Lit on the brain: <b>${L.n} areas</b> linked to “${esc(S.q)}” by their own text${L.nets ? ` or by ${L.nets} network${L.nets === 1 ? "" : "s"} that hold them` : ""}.</div>` : "";
+  el.innerHTML = note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
+}
+function bars(rows, colourOf, attr) {
+  const max = Math.max(...rows.map((r) => r[1]));
+  return rows.map(([k, v, l]) => `<button class="bar" ${attr}="${esc(k)}"><span class="l">${esc(l || k)}</span><span class="v">${v}</span><span class="tr"><i style="width:${(100 * v) / max}%;background:${colourOf(k)}"></i></span></button>`).join("");
+}
+const chips = (xs) => `<div class="chips">${xs.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>`;
+function crumb(parts) {
+  return `<div class="crumb"><button data-back="1">← ${S.tab === "anatomy" ? "Anatomy" : "Networks"}</button>${parts.map((p) => ` <span>›</span> ${p}`).join("")}</div>`;
+}
+function cmpSelect(n) {
+  const opts = NETS.filter((o) => o.id !== n.id).map((o) => [o, o.areas.filter((x) => n.areas.includes(x)).length])
+    .sort((p, q) => q[1] - p[1] || p[0].name.localeCompare(q[0].name));
+  return `<select class="cmpSel" data-cmp="${esc(n.id)}"><option value="">Compare with…</option>${opts.map(([o, k]) => `<option value="${esc(o.id)}">${esc(o.name)}${k ? ` · ${k} shared` : ""}</option>`).join("")}</select>`;
+}
+const swi = (c) => `<span class="swi" style="background:${c}"></span>`;
+function sheet() {
+  const s = S.sel;
+  if (s.t === "set") {
+    const a = A[s.ids[0]];
+    return crumb([esc(s.name)]) + `<div class="sheet"><h1>${esc(s.name)}</h1><div class="sub">${s.ids.length > 1 ? "Both sides" : SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.division)}</div>
+      ${s.text ? `<p>${esc(s.text)}</p>` : ""}<details open><summary>Areas<span class="c">${s.ids.length}</span></summary><div>${s.ids.map((i) => areaRow(i)).join("")}</div></details></div>`;
+  }
+  if (s.t === "cmp") {
+    const na = netById[s.a], nb = netById[s.b], ia = new Set(na.areas), ib = new Set(nb.areas);
+    const both = na.areas.filter((x) => ib.has(x)), oa = na.areas.filter((x) => !ib.has(x)), ob = nb.areas.filter((x) => !ia.has(x));
+    const rows = (xs) => xs.map((x) => areaIdx[x]).sort(byName).map((i) => areaRow(i)).join("") || `<div style="padding:4px 2px;color:var(--ink3)">None</div>`;
+    return crumb([`<button data-net="${esc(na.id)}">${esc(na.abbr)}</button>`, `<button data-net="${esc(nb.id)}">${esc(nb.abbr)}</button>`]) + `<div class="sheet">
+      <h1>${esc(na.abbr)} and ${esc(nb.abbr)}</h1><div class="sub">${esc(na.name)} and ${esc(nb.name)}</div>
+      <div class="kv" style="grid-template-columns:auto 1fr"><span>${swi(CMP.both)}Both</span><span>${both.length} areas</span>
+        <span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span>${oa.length} areas</span><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span>${ob.length} areas</span></div>
+      <div class="acts"><button class="act" data-act="swap">⇄ Swap</button></div>
+      <details open><summary><span>${swi(CMP.both)}Shared</span><span class="c">${both.length}</span></summary><div>${rows(both)}</div></details>
+      <details><summary><span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span class="c">${oa.length}</span></summary><div>${rows(oa)}</div></details>
+      <details><summary><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span class="c">${ob.length}</span></summary><div>${rows(ob)}</div></details></div>`;
+  }
+  if (s.t === "area") {
+    const a = A[s.id], nets = netsOf[s.id].map((id) => netById[id]);
+    return crumb([`<button data-div="${esc(a.division)}">${esc(a.division)}</button>`]) + `<div class="sheet">
+      <h1>${esc(a.anatomy || a.name)}</h1><div class="sub">${SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.short)}</div>
+      <div class="kv"><span>Division</span><span>${esc(a.division)}</span><span>Networks</span><span>${nets.length ? nets.map((n) => esc(n.abbr)).join(", ") : "None"}</span>
+      <span>Volume</span><span>${(a.volume / 1000).toFixed(1)} cm³ in the template</span><span>Centre</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
+      ${a.text ? `<p>${esc(a.text)}</p>` : ""}
+      <div class="acts"><button class="act ${S.focus || a.kind !== "cortex" ? "on" : ""}" data-act="focus">Focus</button><button class="act" data-act="centre">Centre</button>
+      ${a.side !== "M" ? `<button class="act" data-act="twin">Other side</button>` : ""}</div>
+      <details open><summary>Functional networks<span class="c">${nets.length}</span></summary><div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.name)}</button>`).join("") || "None of Carto's networks holds this area."}</div></details>
+      ${a.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${a.subdomains.length}</span></summary><div>${chips(a.subdomains)}</div></details>` : ""}
+      <details><summary>Atlas record</summary><div class="kv" style="margin:0"><span>AAL name</span><span>${esc(a.name)}</span><span>Short</span><span>${esc(a.short)}</span><span>Kind</span><span>${esc(a.kind)}</span></div></details></div>`;
+  }
+  if (s.t === "net") {
+    const n = netById[s.id], ids = n.areas.map((x) => areaIdx[x]);
+    const byDiv = {}; ids.forEach((i) => byDiv[A[i].division] = (byDiv[A[i].division] || 0) + 1);
+    const over = NETS.filter((o) => o.id !== n.id).map((o) => [o.id, o.areas.filter((x) => n.areas.includes(x)).length, o.name]).filter((r) => r[1]).sort((p, q) => q[1] - p[1]).slice(0, 6);
+    const c = netColour[n.id];
+    return crumb([esc(n.abbr)]) + `<div class="sheet">
+      <h1>${esc(n.name)}</h1><span class="tag" style="background:${c}22;color:${c}">${esc(n.tag)}</span>
+      <p>${esc(n.text)}</p>
+      <div class="acts"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
+      <details open><summary>What it does<span class="c">${n.functions.length}</span></summary><div>${chips(n.functions)}</div></details>
+      <details open><summary>Where it sits<span class="c">${ids.length} areas</span></summary><div>${bars(Object.entries(byDiv).sort((p, q) => q[1] - p[1]), (k) => divColour[k], "data-div")}</div></details>
+      <details><summary>Its areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
+      ${over.length ? `<details><summary>Shares areas with<span class="c">${over.length}</span></summary><div>${bars(over, (k) => netColour[k], "data-net")}</div></details>` : ""}
+      ${n.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${n.subdomains.length}</span></summary><div>${chips(n.subdomains)}</div></details>` : ""}</div>`;
+  }
+  const d = s.id, ids = A.map((a, i) => i).filter((i) => A[i].division === d);
+  const byNet = {}; ids.forEach((i) => netsOf[i].forEach((id) => byNet[id] = (byNet[id] || 0) + 1));
+  return crumb([esc(d)]) + `<div class="sheet"><h1>${esc(d)}</h1><div class="sub">${ids.length} areas · ${[...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ")}</div>
+    <details open><summary>Areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
+    <details open><summary>Networks with areas here<span class="c">${Object.keys(byNet).length}</span></summary><div>${bars(Object.entries(byNet).sort((p, q) => q[1] - p[1]).map(([k, v]) => [k, v, netById[k].name]), (k) => netColour[k], "data-net")}</div></details></div>`;
+}
+$("#scroll").addEventListener("click", (e) => {
+  const t = e.target;
+  const go = t.closest("[data-div]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]"), tog = t.closest("[data-toggle]"), back = t.closest("[data-back]"), act = t.closest("[data-act]");
+  if (back) return select(null);
+  if (act) return action(act.dataset.act);
+  if (go) { e.stopPropagation(); return select({ t: "div", id: go.dataset.div }); }
+  if (net) return select({ t: "net", id: net.dataset.net });
+  if (ar) return select({ t: "area", id: +ar.dataset.area });
+  if (tog) { const k = tog.dataset.toggle; S.open.has(k) ? S.open.delete(k) : S.open.add(k); tog.parentElement.classList.toggle("open"); }
+});
+$("#scroll").addEventListener("change", (e) => { const c = e.target.closest("[data-cmp]"); if (c && c.value) select({ t: "cmp", a: c.dataset.cmp, b: c.value }); });
+$("#scroll").addEventListener("mouseover", (e) => { const r = e.target.closest("[data-area]"); hover(r ? +r.dataset.area : -1); });
+$("#scroll").addEventListener("mouseleave", () => hover(-1));
+$$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); S.sel = null; S.focus = false; renderSide(); refresh(); });
+$("#sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (!b) return; S.sort[S.tab] = b.dataset.sort; renderSide(); $("#scroll").scrollTop = 0; });
+$("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) S.sel = null; renderSide(); refresh(); });
+
+function select(sel) {
+  S.sel = sel; S.focus = false;
+  if (sel && (sel.t === "net" || sel.t === "cmp") && S.tab !== "networks") { S.tab = "networks"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "networks")); }
+  if (sel && sel.t === "div" && S.tab !== "anatomy") { S.tab = "anatomy"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "anatomy")); }
+  renderSide(); refresh();
+}
+function action(a) {
+  const i = S.sel.id;
+  if (a === "focus") { S.focus = !S.focus; renderSide(); refresh(); }
+  if (a === "centre") centreOn(i);
+  if (a === "tour") startTour(tourOfNet(S.sel.id));
+  if (a === "swap") select({ t: "cmp", a: S.sel.b, b: S.sel.a });
+  if (a === "twin") { const n = A[i].name, t = n.slice(0, -2) + (n.endsWith("-L") ? "-R" : "-L"); if (t in areaIdx) select({ t: "area", id: areaIdx[t] }); }
+}
+
+//  ── legend ──
+function legend() {
+  const L = $("#legend"), note = (t) => `<span style="color:var(--ink3)">${t}</span>`;
+  const lines = arcEdges.length ? note("Lines join the network's areas: they show membership, not measured connections") : "";
+  if (S.light) {
+    L.innerHTML = S.light.max ? `<span>Linked to “${esc(S.q)}”</span><span class="grad" style="background:linear-gradient(90deg,#CBD7F6,#6288E4,#2E61DB,#9732C2)"></span>`
+      + note(`1 to ${S.light.max} link${S.light.max === 1 ? "" : "s"}: the area's own text, or a network holding it`) : note(`Nothing on the brain is linked to “${esc(S.q)}”`);
+    return;
+  }
+  if (S.sel && S.sel.t === "cmp") {
+    L.innerHTML = [[CMP.both, "Both"], [CMP.a, `Only ${netById[S.sel.a].abbr}`], [CMP.b, `Only ${netById[S.sel.b].abbr}`]]
+      .map(([c, t]) => `<span><i class="d" style="background:${c}"></i>${esc(t)}</span>`).join("") + lines;
+    return;
+  }
+  if (S.sel && S.sel.t === "net" && S.colour !== "networks") { L.innerHTML = `<span><i class="d" style="background:${netColour[S.sel.id]}"></i>${esc(netById[S.sel.id].name)}</span>` + lines; return; }
+  if (S.colour === "divisions") L.innerHTML = D.divisions.map((d) => `<span><i class="d" style="background:${divColour[d]}"></i>${esc(d)}</span>`).join("");
+  else if (S.colour === "networks" && !(S.sel && S.sel.t === "net")) {
+    const key = `<span>Networks holding each area</span>${Array.from({ length: MAXNETS + 1 }, (_, n) => `<span class="cnt" title="${n} network${n === 1 ? "" : "s"}"><i class="d" style="background:${countColour(n).getStyle()}"></i>${n}</span>`).join("")}`;
+    L.innerHTML = `${key}<span style="color:var(--ink3)">· choose a network on the left to see it alone</span>`;
+  }
+  else if (S.colour === "networks") L.innerHTML = `<span><i class="d" style="background:${netColour[S.sel.id]}"></i>${esc(netById[S.sel.id].name)}</span>` + lines;
+  else L.innerHTML = "";
+}
+
+//  ── picking ──
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tip = $("#tip");
+function regionAt(hit) {
+  const grp = hit.object.userData.piece, r = grp.userData.reg[hit.face.a] - 1;
+  return { grp, r };
+}
+function shown(grp, r) { return grp.visible && (r >= 0 ? cur[r].a > 0.5 : grp.userData.tissue.a > 0.5); }
+function castAt(x, y) {
+  ndc.set(x, y); ray.setFromCamera(ndc, camera);
+  for (const h of ray.intersectObjects(pickables, false)) {
+    const { grp, r } = regionAt(h);
+    if (S.cut.axis !== "off" && CUT_KINDS.has(grp.userData.P.kind) && cutPlane.distanceToPoint(h.point) < 0) continue;
+    if (shown(grp, r)) return { region: r, piece: grp.userData.P, point: h.point };
+  }
+  return null;
+}
+function pick(ev) {
+  const b = renderer.domElement.getBoundingClientRect();
+  return castAt(((ev.clientX - b.left) / b.width) * 2 - 1, -((ev.clientY - b.top) / b.height) * 2 + 1);
+}
+function hover(i) {
+  if (S.hover === i) return;
+  if (S.hover >= 0) tgt[S.hover].hov = 0;
+  S.hover = i;
+  $$(".ar.hov").forEach((x) => x.classList.remove("hov"));
+  if (i >= 0) { tgt[i].hov = 1; $$(`.ar[data-area="${i}"]`).forEach((x) => x.classList.add("hov")); }
+}
+let lastMove = 0;
+renderer.domElement.addEventListener("pointermove", (ev) => {
+  if (ev.buttons) { tip.style.opacity = 0; return; }
+  const now = performance.now(); if (now - lastMove < 30) return; lastMove = now;
+  const h = pick(ev);
+  if (!h) { hover(-1); tip.style.opacity = 0; renderer.domElement.style.cursor = ""; return; }
+  const r = stage.getBoundingClientRect();
+  if (h.region >= 0) {
+    const a = A[h.region]; hover(h.region);
+    tip.innerHTML = `<b>${esc(a.anatomy || a.name)}</b><span>${SIDE[a.side]} · ${esc(a.division)}${netsOf[h.region].length ? ` · ${netsOf[h.region].length} networks` : ""}</span>`;
+  } else { hover(-1); tip.innerHTML = `<b>${esc(h.piece.name)}</b><span>${h.piece.kind === "hemi" ? "White matter or unlabelled cortex" : "Not an AAL area"}</span>`; }
+  tip.style.left = ev.clientX - r.left + 14 + "px"; tip.style.top = ev.clientY - r.top + 14 + "px"; tip.style.opacity = 1;
+  renderer.domElement.style.cursor = "pointer";
+});
+renderer.domElement.addEventListener("pointerleave", () => { hover(-1); tip.style.opacity = 0; });
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; stopSpin(); });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const h = pick(e); select(h && h.region >= 0 ? { t: "area", id: h.region } : null);
+});
+renderer.domElement.addEventListener("dblclick", (e) => { const h = pick(e); if (h) flyTo(h.point.clone(), null, 260); });
+
+//  ── camera ──
+const VIEW = { left: [-1, 0, 0], right: [1, 0, 0], anterior: [0, 0, -1], posterior: [0, 0, 1], superior: [0, 1, 0.001], inferior: [0, -1, 0.001] };
+let fly = null;
+function flyTo(target, dir, dist, dur) {
+  const d = dist || camera.position.distanceTo(controls.target);
+  const u = dir ? new THREE.Vector3(...dir).normalize() : camera.position.clone().sub(controls.target).normalize();
+  fly = { t: 0, dur: dur || 0.85, p0: camera.position.clone(), p1: target.clone().add(u.multiplyScalar(d)), t0: controls.target.clone(), t1: target.clone(),
+    up0: camera.up.clone(), up1: dir && Math.abs(dir[1]) > 0.9 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0) };
+}
+function fitDist() { return (S.explode ? 560 : 420) / Math.min(1, camera.aspect / 1.25); }
+function setView(v) { stopSpin(); flyTo(new THREE.Vector3(), VIEW[v], fitDist()); $$("#compass [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); S.view = v; writeHash(); }
+$$("#compass [data-v]").forEach((b) => b.onclick = () => setView(b.dataset.v));
+const HOME = [-0.8, 0.3, -0.52];
+function clearView() { S.view = null; $$("#compass [data-v]").forEach((b) => b.classList.remove("on")); writeHash(); }
+$("#vReset").onclick = () => { clearView(); flyTo(new THREE.Vector3(), HOME, fitDist()); };
+function centreOn(i) {
+  const m = piecesOf[i][0] || pieces[0];
+  flyTo(toV(A[i].centre).add(m.position).add(root.position), null, 260);
+}
+
+//  ── display menu, top bar ──
+$("#bDisplay").onclick = (e) => { e.stopPropagation(); $("#menu").classList.toggle("show"); };
+addEventListener("click", (e) => {
+  if (!e.target.closest("#menu") && !e.target.closest("#bDisplay")) $("#menu").classList.remove("show");
+  if (!e.target.closest("#tourMenu") && !e.target.closest("#bTours")) $("#tourMenu").classList.remove("show");
+});
+$("#cArcs").onchange = (e) => { S.arcs = e.target.checked; refresh(); };
+
+//  ── cut through ──
+const CUTVIEW = { cor: [-0.55, 0.35, -1], axi: [-0.35, 1, -0.45], sag: [-1, 0.3, -0.25] };
+function applyCut() {
+  const on = S.cut.axis !== "off", t = S.cut.at, lerp = (a, b) => a + (b - a) * t;
+  if (!on) cutPlane.set(new THREE.Vector3(0, 0, 1), 1e5);
+  else if (S.cut.axis === "cor") cutPlane.set(new THREE.Vector3(0, 0, 1), -lerp(B0.min.z, B0.max.z));      // the front goes first
+  else if (S.cut.axis === "axi") cutPlane.set(new THREE.Vector3(0, -1, 0), lerp(B0.max.y, B0.min.y));      // the top goes first
+  else cutPlane.set(new THREE.Vector3(1, 0, 0), -lerp(B0.min.x, B0.max.x));                                // the left goes first
+  for (const g of pieces) if (CUT_KINDS.has(g.userData.P.kind)) {
+    const m = g.userData.solid.material, side = on ? THREE.DoubleSide : THREE.FrontSide;
+    if (m.side !== side) { m.side = side; m.needsUpdate = true; }
+  }
+  namesDirty = true;
+}
+$$("#cutAxis button").forEach((b) => b.onclick = () => {
+  S.cut.axis = b.dataset.x; $$("#cutAxis button").forEach((x) => x.classList.toggle("on", x === b));
+  $("#rCut").disabled = S.cut.axis === "off"; applyCut();
+  if (S.cut.axis !== "off") { stopSpin(); clearView(); flyTo(new THREE.Vector3(), CUTVIEW[S.cut.axis], fitDist()); }
+});
+$("#rCut").oninput = (e) => { S.cut.at = e.target.value / 100; applyCut(); };
+
+//  ── guided tours: built from Carto's own texts, nothing written here about the brain ──
+const brief = (t, n = 2) => { const x = String(t || "").match(/[^.!?]+[.!?]+(?=\s|$)/g); return x ? x.slice(0, n).join(" ").trim() : String(t || ""); };
+const ORIGIN = () => new THREE.Vector3();
+const outward = (p) => (p.length() > 18 ? p.clone().normalize().toArray() : HOME);
+const areaWorld = (r) => atArea(r, new THREE.Vector3()).add(root.position);
+function tourOfNet(id) {
+  const n = netById[id], ids = n.areas.map((x) => areaIdx[x]).filter((i) => i !== undefined);
+  const groups = new Map();
+  for (const i of ids) { const k = label(A[i]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
+  const vol = (g) => g.reduce((s, i) => s + A[i].volume, 0);
+  const top = [...groups.values()].sort((p, q) => vol(q) - vol(p)).slice(0, 5);
+  const stops = [{ kick: n.tag, title: n.name, text: brief(n.text, 3), sel: { t: "net", id }, cam: [ORIGIN(), HOME, null] }];
+  for (const g of top) {
+    const a = A[g[0]], show = g.find((i) => A[i].side === "L") ?? g[0], p = areaWorld(show);
+    stops.push({ kick: `${g.length > 1 ? "Both sides" : SIDE[a.side]} · ${a.division}`, title: label(a), text: brief(a.text, 2) || `One of the ${n.name}'s areas.`,
+      sel: { t: "set", ids: g, name: label(a), text: a.text }, cam: [p, outward(p), 320] });
+  }
+  const over = NETS.filter((o) => o.id !== id).map((o) => [o, o.areas.filter((x) => n.areas.includes(x)).length]).sort((p, q) => q[1] - p[1])[0];
+  stops.push({ kick: "Your turn", title: `${n.abbr}: ${ids.length} areas`, sel: { t: "net", id }, cam: [ORIGIN(), HOME, null],
+    text: `Those were its ${top.length} largest areas.${over && over[1] ? ` It shares the most areas, ${over[1]}, with the ${over[0].name}: compare the two from its page on the left.` : ""} Choose any area on the brain or on the left to read about it.` });
+  return { name: n.name, stops };
+}
+function tourOfDivisions() {
+  const divs = D.divisions;
+  const stops = [{ kick: "Carto's atlas", title: `The brain in ${divs.length} parts`, colour: "divisions", sel: null, cam: [ORIGIN(), HOME, null],
+    text: `Carto groups the atlas's ${A.length} areas into ${divs.length} divisions. Each stop lights one of them; the rest of the brain turns to glass.` }];
+  for (const d of divs) {
+    const ids = A.map((a, i) => i).filter((i) => A[i].division === d);
+    const names = [...new Set([...ids].sort((p, q) => A[q].volume - A[p].volume).map((i) => label(A[i])))].slice(0, 3);
+    const byNet = {}; ids.forEach((i) => netsOf[i].forEach((x) => byNet[x] = (byNet[x] || 0) + 1));
+    const nets = Object.entries(byNet).sort((p, q) => q[1] - p[1]).slice(0, 2).map(([x]) => netById[x].name);
+    const c = new THREE.Vector3(); let w = 0;
+    ids.forEach((i) => { c.addScaledVector(areaWorld(i), A[i].volume); w += A[i].volume; }); c.divideScalar(w);
+    const kinds = [...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ").toLowerCase();
+    stops.push({ kick: `${ids.length} areas · ${kinds}`, title: d, colour: "divisions", sel: { t: "div", id: d }, cam: [ORIGIN(), outward(c), null],
+      text: `The largest: ${names.join(", ")}.${nets.length ? ` The networks holding the most of its areas: ${nets.join(" and ")}.` : ""}` });
+  }
+  return { name: "The brain's divisions", stops };
+}
+function setColour(c) { S.colour = c; $$("#colour button").forEach((x) => x.classList.toggle("on", x.dataset.c === c)); refresh(); }
+function startTour(t) {
+  $("#tourMenu").classList.remove("show"); stopSpin();
+  TOUR = { ...t, i: 0, colour: S.colour };
+  if (S.explode) setExplode(false);
+  stage.classList.add("touring"); showStop(0);
+}
+function showStop(i) {
+  TOUR.i = i; const s = TOUR.stops[i], n = TOUR.stops.length;
+  if (s.colour && S.colour !== s.colour) setColour(s.colour);
+  select(s.sel);
+  //  the brain sits a little high, clear of the tour's card
+  const [tg, dir, dist] = s.cam; clearView(); flyTo(tg.clone().add(new THREE.Vector3(0, -22, 0)), dir, (dist || fitDist()) * 1.08, 1.3);
+  $("#tcKick").textContent = s.kick; $("#tcStep").textContent = `${TOUR.name} · ${i + 1} of ${n}`;
+  $("#tcTitle").textContent = s.title; $("#tcText").textContent = s.text;
+  $("#tcProg").innerHTML = TOUR.stops.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("");
+  $("#tcPrev").disabled = i === 0; $("#tcNext").textContent = i === n - 1 ? "Finish" : "Next →";
+}
+function endTour() {
+  if (!TOUR) return;
+  const c = TOUR.colour; TOUR = null; stage.classList.remove("touring");
+  if (S.colour !== c) setColour(c); caption();
+}
+const step = (d) => { if (!TOUR) return; const i = TOUR.i + d; if (i < 0) return; if (i >= TOUR.stops.length) endTour(); else showStop(i); };
+$("#tcPrev").onclick = () => step(-1); $("#tcNext").onclick = () => step(1); $("#tcExit").onclick = endTour;
+function renderTourMenu() {
+  $("#tourMenu").innerHTML = `<h4>Start here</h4><button class="tm" data-tour="div"><i style="background:linear-gradient(135deg,#3B5BD8,#9235C3)"></i><b>The brain in ${D.divisions.length} parts</b><span>Carto's divisions, one at a time</span></button>`
+    + `<h4>Networks · ${NETS.length}</h4>` + [...NETS].sort((x, y) => x.name.localeCompare(y.name))
+      .map((n) => `<button class="tm" data-tour="${esc(n.id)}"><i style="background:${netColour[n.id]}"></i><b>${esc(n.name)}</b><span>${esc(n.tag)}</span></button>`).join("");
+}
+renderTourMenu();
+$("#bTours").onclick = (e) => { e.stopPropagation(); $("#tourMenu").classList.toggle("show"); };
+$("#tourMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-tour]"); if (b) startTour(b.dataset.tour === "div" ? tourOfDivisions() : tourOfNet(b.dataset.tour)); });
+
+//  ── presentation: the brain alone, full screen, with large captions ──
+function caption() {
+  const el = $("#caption"), s = S.sel;
+  if (!S.present || TOUR || !s) { el.style.display = "none"; return; }
+  let k = "", t = "", p = "";
+  if (s.t === "area") { const a = A[s.id]; k = `${SIDE[a.side]} · ${a.division}`; t = label(a); p = brief(a.text, 3); }
+  else if (s.t === "net") { const n = netById[s.id]; k = n.tag; t = n.name; p = brief(n.text, 3); }
+  else if (s.t === "div") { k = `${members(s).size} areas`; t = s.id; }
+  else if (s.t === "set") { k = A[s.ids[0]].division; t = s.name; p = brief(s.text, 3); }
+  else if (s.t === "cmp") {
+    const na = netById[s.a], nb = netById[s.b], both = na.areas.filter((x) => nb.areas.includes(x)).length;
+    k = "Compared"; t = `${na.name} and ${nb.name}`; p = `${both} areas in both, ${na.areas.length - both} only in the first, ${nb.areas.length - both} only in the second.`;
+  }
+  el.innerHTML = `<div class="k">${esc(k)}</div><h3>${esc(t)}</h3>${p ? `<p>${esc(p)}</p>` : ""}`; el.style.display = "block";
+}
+function setPresent(on) {
+  if (S.present === on) return;
+  S.present = on; $("#app").classList.toggle("present", on); $("#bPresent").classList.toggle("on", on);
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  caption(); namesDirty = true;
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.present) setPresent(false); });
+$("#bPresent").onclick = () => setPresent(!S.present);
+$("#presentExit").onclick = () => setPresent(false);
+$$("#hemi button").forEach((b) => b.onclick = () => { S.hemi = b.dataset.h; $$("#hemi button").forEach((x) => x.classList.toggle("on", x === b)); refresh(); });
+$("#cCortex").onchange = (e) => { S.show.cortex = e.target.checked; refresh(); };
+$("#rOpacity").oninput = (e) => { S.opacity = e.target.value / 100; refresh(); };
+$("#cDeep").onchange = (e) => { S.show.deep = e.target.checked; refresh(); };
+$("#cCereb").onchange = (e) => { S.show.cereb = e.target.checked; refresh(); };
+$("#cStem").onchange = (e) => { S.show.stem = e.target.checked; refresh(); };
+$("#cExplode").onchange = (e) => setExplode(e.target.checked);
+$("#cNames").onchange = (e) => setNames(e.target.checked);
+$("#cSpin").onchange = (e) => { controls.autoRotate = e.target.checked; controls.autoRotateSpeed = 0.7; };
+function stopSpin() { controls.autoRotate = false; $("#cSpin").checked = false; }
+$("#bExplode").onclick = () => setExplode(!S.explode);
+$("#bNames").onclick = () => setNames(!S.names);
+function setExplode(on) {
+  if (S.explode === on) return;
+  S.explode = on; springK = 40; $("#bExplode").classList.toggle("on", on); $("#cExplode").checked = on;
+  const d = camera.position.distanceTo(controls.target);
+  if (!fly) flyTo(controls.target.clone(), null, on ? d * 1.35 : d / 1.35);
+  writeHash(); namesDirty = true;
+}
+function setNames(on) { S.names = on; $("#bNames").classList.toggle("on", on); $("#cNames").checked = on; namesDirty = true; writeHash(); }
+$$("#colour button").forEach((b) => b.onclick = () => { S.colour = b.dataset.c; $$("#colour button").forEach((x) => x.classList.toggle("on", x === b)); refresh(); });
+$("#bShot").onclick = () => { const a = document.createElement("a"); a.download = "brain.png"; renderer.render(scene, camera); a.href = renderer.domElement.toDataURL("image/png"); a.click(); };
+$("#bShare").onclick = async () => { writeHash(true); try { await navigator.clipboard.writeText(location.href); toast("Link copied"); } catch { toast("Copy the address to share this view"); } };
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => e.style.opacity = 0, 1500); }
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "checkbox") return;
+  const k = e.key.toLowerCase();
+  if (k === "e") setExplode(!S.explode);
+  else if (k === "n") setNames(!S.names);
+  else if (k === "c") { $("#cCortex").checked = !$("#cCortex").checked; S.show.cortex = $("#cCortex").checked; refresh(); }
+  else if (k === "f" && S.sel && S.sel.t === "area") action("focus");
+  else if (k === "p") setPresent(!S.present);
+  else if (TOUR && e.key === "ArrowRight") step(1);
+  else if (TOUR && e.key === "ArrowLeft") step(-1);
+  else if (k === "escape") { if (TOUR) endTour(); else if (S.present) setPresent(false); else select(null); }
+});
+
+//  ── names on the brain: the largest areas in sight, named in two columns beside the brain ──
+let namesDirty = true, namesIdle = 0;
+const namesSvg = $("#names");
+function layoutNames() {
+  namesSvg.innerHTML = "";
+  if (!S.names || explodeT > 0.02) return;
+  const w = stage.clientWidth, h = stage.clientHeight, counts = new Map(), sums = new Map();
+  const NX = 64, NY = 44, set = members(S.sel);
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+    const hit = castAt(((x + 0.5) / NX) * 2 - 1, -(((y + 0.5) / NY) * 2 - 1));
+    if (!hit || hit.region < 0) continue;
+    const r = hit.region;
+    if (set && S.sel.t !== "area" && !set.has(r)) continue;
+    counts.set(r, (counts.get(r) || 0) + 1);
+    const s = sums.get(r) || [0, 0, []]; s[0] += x; s[1] += y; s[2].push([x, y]); sums.set(r, s);
+  }
+  const top = [...counts.entries()].filter(([, c]) => c >= 6).sort((p, q) => q[1] - p[1]).slice(0, 22).map(([r, c]) => {
+    const [sx, sy, pts] = sums.get(r), mx = sx / c, my = sy / c;
+    //  the dot sits on the area's own cell nearest its mean, so a curved area keeps its dot inside
+    const best = pts.reduce((b, p) => ((p[0] - mx) ** 2 + (p[1] - my) ** 2 < (b[0] - mx) ** 2 + (b[1] - my) ** 2 ? p : b));
+    return { r, x: ((best[0] + 0.5) / NX) * w, y: ((best[1] + 0.5) / NY) * h };
+  });
+  if (!top.length) return;
+  const cx = top.reduce((s, t) => s + t.x, 0) / top.length;
+  //  the columns stand just outside the brain as drawn, and a name too long for the room left is shortened
+  const box = new THREE.Box3();
+  pieces.forEach((g) => { if (g.visible) box.expandByObject(g); });
+  let minX = w, maxX = 0;
+  for (let k = 0; k < 8; k++) {
+    const q = new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(camera);
+    const sx = (q.x * 0.5 + 0.5) * w; minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+  }
+  const fit = (txt, room) => { const n = Math.max(6, Math.floor(room / 6.4)); return txt.length > n ? txt.slice(0, n - 1) + "…" : txt; };
+  for (const sideL of [true, false]) {
+    const col = top.filter((t) => (t.x < cx) === sideL).sort((p, q) => p.y - q.y);
+    const gap = 22; let last = 40 - gap;
+    col.forEach((t) => { t.ly = Math.max(t.y, last + gap); last = t.ly; });
+    const over = last - (h - 70); if (over > 0) col.forEach((t) => t.ly -= over);
+    const lx = sideL ? Math.max(150, minX - 18) : Math.min(w - 150, maxX + 18);
+    const room = sideL ? lx - 10 : w - lx - 10;
+    for (const t of col) {
+      const a = A[t.r], g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.innerHTML = `<line x1="${t.x}" y1="${t.y}" x2="${lx + (sideL ? 6 : -6)}" y2="${t.ly}"/><circle cx="${t.x}" cy="${t.y}" r="3"/>`
+        + `<text x="${lx}" y="${t.ly + 4}" text-anchor="${sideL ? "end" : "start"}"><title>${esc(a.anatomy || a.name)}</title>${esc(fit(a.anatomy || a.name, room))}</text>`;
+      g.onclick = () => select({ t: "area", id: t.r });
+      g.onmouseenter = () => hover(t.r); g.onmouseleave = () => hover(-1);
+      namesSvg.appendChild(g);
+    }
+  }
+}
+controls.addEventListener("start", () => { namesSvg.style.opacity = 0; });
+controls.addEventListener("end", () => { namesDirty = true; });
+
+//  ── orientation letters and scale bar ──
+const AX = [["S", [0, 1, 0]], ["I", [0, -1, 0]], ["A", [0, 0, -1]], ["P", [0, 0, 1]], ["L", [-1, 0, 0]], ["R", [1, 0, 0]]];
+const right = new THREE.Vector3(), upv = new THREE.Vector3(), fwd = new THREE.Vector3();
+function orientation() {
+  camera.matrixWorld.extractBasis(right, upv, fwd);
+  const best = (dir) => AX.reduce((b, [l, v]) => { const d = new THREE.Vector3(...v).dot(dir); return d > b[1] ? [l, d] : b; }, ["", -2]);
+  const show = (el, dir) => { const [l, d] = best(dir); el.textContent = d > 0.6 ? l : ""; };
+  const w = stage.clientWidth, h = stage.clientHeight;
+  show($("#oT"), upv); show($("#oB"), upv.clone().negate()); show($("#oL"), right.clone().negate()); show($("#oR"), right);
+  $("#oT").style.cssText = `left:${w / 2}px;top:12px`; $("#oB").style.cssText = `left:${w / 2}px;bottom:12px`;
+  $("#oL").style.cssText = `left:14px;top:${h / 2}px`; $("#oR").style.cssText = `right:14px;top:${h / 2}px`;
+  //  the scale bar measures at the depth of the camera's target
+  const d = camera.position.distanceTo(controls.target), mmPerPx = (2 * d * Math.tan((camera.fov * Math.PI) / 360)) / h;
+  const mm = [5, 10, 20, 50, 100].find((m) => m / mmPerPx > 50) || 100;
+  $("#scaleBar").style.width = mm / mmPerPx + "px"; $("#scaleTxt").textContent = `${mm} mm`;
+}
+
+//  ── link ──
+let hashT = 0;
+function writeHash(now) {
+  clearTimeout(hashT);
+  const run = () => {
+    const p = new URLSearchParams();
+    if (S.sel && S.sel.t !== "set") p.set("sel", `${S.sel.t}:${S.sel.t === "area" ? A[S.sel.id].name : S.sel.t === "cmp" ? `${S.sel.a}|${S.sel.b}` : S.sel.id}`);
+    if (S.colour !== "regions") p.set("colour", S.colour);
+    if (S.explode) p.set("explode", "1");
+    if (S.names) p.set("names", "1");
+    if (S.hemi !== "both") p.set("hemi", S.hemi);
+    if (S.view) p.set("view", S.view);
+    history.replaceState(null, "", "#" + p);
+  };
+  now ? run() : (hashT = setTimeout(run, 250));
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const sel = p.get("sel");
+  if (sel) {
+    const [t, ...r] = sel.split(":"), id = r.join(":");
+    if (t === "area" && id in areaIdx) S.sel = { t, id: areaIdx[id] };
+    if (t === "net" && netById[id]) { S.sel = { t, id }; S.tab = "networks"; }
+    if (t === "div" && divColour[id]) S.sel = { t, id };
+    if (t === "cmp") { const [a, b] = id.split("|"); if (netById[a] && netById[b]) { S.sel = { t, a, b }; S.tab = "networks"; } }
+  }
+  if (p.get("colour")) S.colour = p.get("colour");
+  if (p.get("hemi")) S.hemi = p.get("hemi");
+  $$("#colour button").forEach((x) => x.classList.toggle("on", x.dataset.c === S.colour));
+  $$("#hemi button").forEach((x) => x.classList.toggle("on", x.dataset.h === S.hemi));
+  $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
+  return { explode: p.get("explode") === "1", names: p.get("names") === "1", view: p.get("view") };
+}
+
+//  ── frame ──
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.getDrawingBufferSize(arcMat.uniforms.uRes.value);
+  namesSvg.setAttribute("viewBox", `0 0 ${w} ${h}`); namesDirty = true;
+}
+new ResizeObserver(resize).observe(stage);
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+  //  critically damped spring towards the explode target
+  const target = S.explode ? 1 : 0, k = springK, c = 2 * Math.sqrt(k);
+  explodeV += (k * (target - explodeT) - c * explodeV) * dt; explodeT += explodeV * dt;
+  if (Math.abs(target - explodeT) < 1e-4 && Math.abs(explodeV) < 1e-4) { explodeT = target; explodeV = 0; springK = 40; }
+  const f = 1 - Math.exp(-dt * 9);
+  let dirty = false;
+  for (let r = 0; r < A.length; r++) {
+    const c = cur[r], t = tgt[r];
+    const before = c.a + c.lift + c.hov + c.c.r + c.c.g + c.c.b;
+    c.a += (t.a - c.a) * f; c.lift += (t.lift - c.lift) * f; c.hov += (t.hov - c.hov) * Math.min(1, f * 2); c.c.lerp(t.c, f);
+    const pulse = r === (S.sel && S.sel.t === "area" ? S.sel.id : -1) ? 0.18 * Math.sin(time * 3) : 0;
+    const o = (r + 1) * 4;
+    stateData[o] = c.c.r; stateData[o + 1] = c.c.g; stateData[o + 2] = c.c.b; stateData[o + 3] = c.a;
+    fxData[o] = c.lift * (1 + pulse); fxData[o + 1] = c.hov;
+    if (Math.abs(before - (c.a + c.lift + c.hov + c.c.r + c.c.g + c.c.b)) > 1e-5 || pulse) dirty = true;
+  }
+  if (dirty) { stateTex.needsUpdate = true; fxTex.needsUpdate = true; }
+  for (const grp of pieces) {
+    const u = grp.userData, e = Math.min(1, Math.max(0, (explodeT - u.delay) / (1 - u.delay)));
+    grp.position.copy(u.off).multiplyScalar(ease(e));
+    u.tissue.a += (u.tissueT.a - u.tissue.a) * f; u.tissue.c.lerp(u.tissueT.c, f);
+    for (const m of [u.solid.material, u.glass.material]) m.userData.own.uTissue.value.set(u.tissue.c.r, u.tissue.c.g, u.tissue.c.b, u.tissue.a);
+    u.fade = (u.fade ?? 1) + ((u.visible ? 1 : 0) - (u.fade ?? 1)) * f;
+    grp.visible = u.fade > 0.02;
+    //  a piece being hidden fades through the see-through pass
+    u.solid.material.opacity = u.glass.material.opacity = u.fade;
+  }
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / fly.dur); const q = ease(fly.t);
+    camera.position.lerpVectors(fly.p0, fly.p1, q); controls.target.lerpVectors(fly.t0, fly.t1, q); camera.up.lerpVectors(fly.up0, fly.up1, q).normalize();
+    if (fly.t >= 1) { fly = null; namesDirty = true; }
+    namesSvg.style.opacity = 0;
+  }
+  shadow.position.y = yA + (yE - yA) * ease(Math.min(1, Math.max(0, explodeT)));
+  const elev = (camera.position.y - shadow.position.y) / Math.max(1, camera.position.distanceTo(controls.target));
+  shadow.material.opacity = Math.min(1, Math.max(0, (elev - 0.12) * 2.5));
+  arcMat.uniforms.uTime.value = time;
+  arcMat.uniforms.uFade.value += ((arcEdges.length ? 1 : 0) - arcMat.uniforms.uFade.value) * f;
+  placeArcs();
+  controls.update();
+  orientation();
+  renderer.render(scene, camera);
+  if (namesDirty && !fly && Math.abs(explodeV) < 1e-3 && performance.now() - namesIdle > 120) {
+    namesDirty = false; namesIdle = performance.now(); layoutNames(); namesSvg.style.opacity = 1;
+  }
+  requestAnimationFrame(frame);
+}
+
+//  ── start ──
+resize();
+const intro = !location.hash.slice(1);
+const start = readHash();
+renderSide();
+camera.position.set(...HOME).normalize().multiplyScalar(fitDist());
+controls.target.set(0, 0, 0);
+refresh();
+if (start.explode) setExplode(true);
+if (start.names) setNames(true);
+if (start.view) setView(start.view);
+if (intro) {
+  //  The opening: the pieces come together from the exploded view while the camera glides in.
+  explodeT = 1; springK = 7;
+  camera.position.set(-0.95, 0.55, 0.15).normalize().multiplyScalar(fitDist() * 1.9);
+  flyTo(new THREE.Vector3(), HOME, fitDist(), 2.6);
+  renderer.domElement.style.opacity = 0;
+  requestAnimationFrame(() => { renderer.domElement.style.transition = "opacity 1s ease"; renderer.domElement.style.opacity = 1; });
+}
+$("#loading").remove();
+frame();
+window.__brain = { THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
+</script>
+</body>
+</html>

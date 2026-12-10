@@ -9,24 +9,40 @@ brain, names on the brain, an exploded view and a presentation mode.
 
 ## Files
 
-| File | What it is |
+| Path | What it is |
 |---|---|
 | `brain_atlas.html` | The page people get. Everything is inside it: the anatomy, the texts, three.js, the Poppins font, the Carto logo. |
-| `brain_atlas.payload.json` | The anatomy the page was built from. Kept so the page can be rebuilt without rebuilding the anatomy. |
+| `brain_atlas.payload.json` | The anatomy the page was built from, kept so the page can be rebuilt without rebuilding the anatomy. |
+| `source/template.html` | The page's source: layout, styles and all the code. |
+| `source/build.py`, `source/surfacenets.py` | Build the anatomy from Carto's ICBM152 data and write the page. |
+| `source/vendor/` | three.js 0.170 and three-mesh-bvh 0.8.3, written into the page so it runs offline. |
+| `source/assets/` | Carto's Poppins font and logo. |
+| `source/data/ICBM152_AAL_area_classes.json` | Which areas are cortex, deep structures or cerebellum. |
+
+`source/assets/` and `source/data/` are copies from LucerumCarto (`assets/fonts/Poppins`, `assets/logos`,
+`resources/atlas/ICBM152_AAL_area_classes.json`). If Carto changes them, copy them here again.
 
 ## Rebuilding the page
 
-The page's source lives in LucerumCarto, in `prototypes/brain_explorer_web/` (`template.html`, `build.py`),
-because the same build also writes the brain that Carto's own reports use.
+Needs Python 3 with numpy, scipy and nibabel.
 
-After changing `template.html`, rewrite the page from the kept anatomy:
+After changing `source/template.html`, rewrite the page from the kept anatomy (a few seconds):
 
 ```bash
-python3 ../LucerumCarto/prototypes/brain_explorer_web/build.py --page-only --out brain_atlas.html
+python3 source/build.py --page-only
 ```
 
 Without `--page-only` the build makes the anatomy again from `~/Data/Lucerum/ICBM152` (slow) and rewrites
-`brain_atlas.payload.json` too.
+`brain_atlas.payload.json` too. The same source always gives the same page, byte for byte.
+
+## The brain in Carto's report
+
+Carto's Live HTML report draws the same folded brain. It is made here too, and the result is copied into
+LucerumCarto:
+
+```bash
+python3 source/build.py --page-only --report ../LucerumCarto/resources/report/brain/template_brain_v1.json
+```
 
 ## Licences
 
