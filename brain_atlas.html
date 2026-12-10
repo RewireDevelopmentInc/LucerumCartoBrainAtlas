@@ -136,10 +136,11 @@ input { font: inherit; }
 .ar .s { color: var(--ink3); font-size: 11.5px; }
 
 /* sheet */
-.backBtn { display: inline-flex; align-items: center; gap: 4px; margin: 10px 8px 0; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--primary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.backBtn:hover { border-color: var(--primary75); background: var(--primary10); }
-.crumb { display: flex; align-items: center; gap: 6px; padding: 10px 8px 2px; color: var(--ink3); font-size: 12px; }
-.crumb button:hover { color: var(--primary); }
+.path { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 10px 8px 2px; padding: 7px 12px; border-radius: 12px; background: var(--primary10); font-size: 12.5px; color: var(--ink3); }
+.path button { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; }
+.path button:hover { text-decoration: underline; }
+.path .up { padding-right: 2px; }
+.path b { color: var(--ink); font-weight: 600; }
 .sheet { padding: 4px 8px; }
 .sheet h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.2px; margin: 6px 0 2px; font-weight: 700; color: var(--primary); }
 .sheet .sub { color: var(--ink2); margin-bottom: 10px; }
@@ -518,6 +519,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <label><span><input type="checkbox" id="cNames">Labels on the brain</span><kbd>L</kbd></label>
       <label><span><input type="checkbox" id="cSpin">Turn slowly</span></label>
       <label><span><input type="checkbox" id="cArcs" checked>Network lines</span></label>
+      <label><span><input type="checkbox" id="cFade" checked>Fade the rest around an area</span></label>
       <h4 style="margin-top:10px">Cutting plane</h4>
       <div class="seg" id="cutAxis"><button data-x="off" class="on">Off</button><button data-x="cor">Front</button><button data-x="axi">Top</button><button data-x="sag">Left</button></div>
       <div style="padding:0 2px 6px"><input type="range" id="rCut" min="2" max="98" value="50" disabled></div>
@@ -792,9 +794,10 @@ const arcReach = new Map();          // when the drawing-in line reaches each ar
 const areaShown = (r) => (S.hemi === "both" || A[r].side === S.hemi || A[r].side === "M") && (!piecesOf[r][0] || pieceVisible(piecesOf[r][0].userData.P));
 function arcSets() {
   if (!S.arcs || !S.sel) return [];
+  const base = S.sel.t === "area" && S.parent ? S.parent : S.sel;
   const ids = (n) => netById[n].areas.map((x) => areaIdx[x]).filter((r) => r !== undefined && areaShown(r));
-  if (S.sel.t === "net") return [[ids(S.sel.id), netColour[S.sel.id]]];
-  if (S.sel.t === "cmp") return [[ids(S.sel.a), CMP.a], [ids(S.sel.b), CMP.b]];
+  if (base.t === "net") return [[ids(base.id), netColour[base.id]]];
+  if (base.t === "cmp") return [[ids(base.a), CMP.a], [ids(base.b), CMP.b]];
   return [];
 }
 function rebuildArcs() {
@@ -875,7 +878,7 @@ function placeArcs() {
 
 //  ── state ──
 const S = { colour: "regions", sel: null, hover: -1, explode: false, names: false, hemi: "both", show: { cortex: true, deep: true, cereb: true, stem: true },
-  opacity: 1, tab: "anatomy", q: "", focus: false, open: new Set(), sort: { anatomy: "groups", networks: "az" },
+  opacity: 1, tab: "anatomy", q: "", parent: null, fadeRest: true, open: new Set(), sort: { anatomy: "groups", networks: "az" },
   arcs: true, cut: { axis: "off", at: 0.5 }, present: false, light: null };
 //  Compare: the first network, the second, the areas both hold (Carto's primary, an orange apart from it, Carto's purple).
 const CMP = { a: "#2E61DB", b: "#F08A3C", both: "#9732C2" };
@@ -948,17 +951,23 @@ function refresh() {
   const L = (S.light = S.sel ? null : lightScores(S.q));
   const lit = L && L.max > 0;
   //  Focus: with a group chosen, or a deep area chosen, the rest becomes a faint ghost so the choice shows through.
-  const deepSel = S.sel && S.sel.t === "area" && A[S.sel.id].kind !== "cortex";
-  const ghostOthers = (!!set && (S.sel.t !== "area" || deepSel || S.focus)) || lit;
+  //  A chosen area always shows alone, unless the reader turned that off in Display; an area that can hardly be seen
+  //  from outside (deep, or on the inner surface) shows alone even then. Networks and divisions always do.
+  const areaSel = S.sel && S.sel.t === "area";
+  const mustFade = areaSel && (A[S.sel.id].kind !== "cortex" || insideArea(S.sel.id));
+  const ghostOthers = (!!set && (!areaSel || S.fadeRest || mustFade)) || lit;
+  const ctx = areaSel && S.parent ? members(S.parent) : null;     // the network it was opened from, kept dimmer
   A.forEach((a, r) => {
     const inSet = set ? set.has(r) : lit && L.sc[r] > 0; isIn[r] = inSet ? 1 : 0;
     const sideOk = S.hemi === "both" || a.side === S.hemi || a.side === "M";
     const cortex = a.kind === "cortex";
     let al = sideOk ? (cortex ? S.opacity : 1) : 0;
-    if (al && ghostOthers && !inSet) al = Math.min(al, cortex ? 0.1 : 0.15);
+    const inCtx = !inSet && ctx && ctx.has(r);
+    if (al && ghostOthers && !inSet) al = Math.min(al, inCtx ? (cortex ? 0.22 : 0.3) : cortex ? 0.1 : 0.15);
     tgt[r].a = al;
     if (!set && lit && L.sc[r] > 0) tgt[r].c.copy(heat(L.sc[r] / L.max)); else tgt[r].c.set(areaColour(r));
-    if (ghostOthers && !inSet) ghost(tgt[r].c);
+    if (ghostOthers && !inSet && !inCtx) ghost(tgt[r].c);
+    else if (inCtx) tgt[r].c.lerp(ghost(tgt[r].c.clone()), 0.45);     // the network around it, quieter than the choice
     tgt[r].lift = set ? (inSet ? (S.sel.t === "area" || S.sel.t === "set" ? 1 : 0.35) : 0) : inSet ? 0.15 + 0.45 * (L.sc[r] / L.max) : 0;
   });
   for (const grp of pieces) {
@@ -1012,7 +1021,7 @@ function renderSide() {
   const el = $("#scroll");
   $("#sortWrap").style.display = S.sel ? "none" : "";
   renderSort();
-  if (S.sel) { el.innerHTML = backBar() + sheet(); el.scrollTop = 0; return; }
+  if (S.sel) { el.innerHTML = pathBar() + sheet(); el.scrollTop = 0; return; }
   let h = "";
   if (S.tab === "anatomy" && S.sort.anatomy === "groups") {
     const blocks = [["Cortex", (a) => a.kind === "cortex"], ["Deep structures", (a) => a.kind === "subcortical"], ["Cerebellum", (a) => a.kind === "cerebellum"]];
@@ -1059,15 +1068,42 @@ function renderSide() {
   const note = L && L.max ? `<div class="lit">${L.byOwn
     ? `Lit on the brain: the <b>${L.n} areas</b> whose own description mentions “${esc(S.q)}”${L.nets ? `; brighter when more of the ${L.nets} network${L.nets === 1 ? "" : "s"} linked to it also hold them` : ""}.`
     : `Lit on the brain: <b>${L.n} areas</b> linked to “${esc(S.q)}” by their own text${L.nets ? ` or by ${L.nets} network${L.nets === 1 ? "" : "s"} that hold them` : ""}.`}</div>` : "";
-  el.innerHTML = backBar() + note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
+  el.innerHTML = note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
 }
 function bars(rows, colourOf, attr) {
   const max = Math.max(...rows.map((r) => r[1]));
   return rows.map(([k, v, l]) => `<button class="bar" ${attr}="${esc(k)}"><span class="l">${esc(l || k)}</span><span class="v">${v}</span><span class="tr"><i style="width:${(100 * v) / max}%;background:${colourOf(k)}"></i></span></button>`).join("");
 }
 const chips = (xs) => `<div class="chips">${xs.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>`;
-function crumb(parts) {
-  return `<div class="crumb"><button data-back="1">← ${S.tab === "anatomy" ? "Anatomy" : "Networks"}</button>${parts.map((p) => ` <span>›</span> ${p}`).join("")}</div>`;
+//  Where the reader is, as steps from the list down to the choice. The panel shows them as one path; Esc and the
+//  path's ← go up one step. An area opened from a network sits under that network.
+const listStep = (tab) => ({ name: tab === "anatomy" ? "Anatomy" : "Networks", go: () => openList(tab) });
+function steps() {
+  const s = S.sel; if (!s) return [];
+  const net = (id) => ({ name: netById[id].abbr, go: () => select({ t: "net", id }) });
+  const div = (d) => ({ name: d, go: () => select({ t: "div", id: d }) });
+  const cmp = (a, b) => ({ name: `${netById[a].abbr} and ${netById[b].abbr}`, go: () => select({ t: "cmp", a, b }) });
+  const here = (name) => ({ name, here: true });
+  if (s.t === "net") return [listStep("networks"), here(netById[s.id].abbr)];
+  if (s.t === "cmp") return [listStep("networks"), net(s.a), here(`${netById[s.a].abbr} and ${netById[s.b].abbr}`)];
+  if (s.t === "div") return [listStep("anatomy"), here(s.id)];
+  if (s.t === "set") return [listStep("anatomy"), div(A[s.ids[0]].division), here(s.name)];
+  const a = A[s.id], name = here(label(a)), P = S.parent;
+  if (P && P.t === "net") return [listStep("networks"), net(P.id), name];
+  if (P && P.t === "cmp") return [listStep("networks"), net(P.a), cmp(P.a, P.b), name];
+  return [listStep("anatomy"), div(a.division), name];
+}
+let STEPS = [];
+function pathBar() {
+  STEPS = steps();
+  if (!STEPS.length || TOUR) return "";
+  return `<nav class="path"><button class="up" data-step="${STEPS.length - 2}" title="Up one step (Esc)">←</button>${STEPS.map((x, k) =>
+    (k ? `<span class="sep">›</span>` : "") + (x.here ? `<b>${esc(x.name)}</b>` : `<button data-step="${k}">${esc(x.name)}</button>`)).join("")}</nav>`;
+}
+function up() { const p = steps(); if (p.length > 1) p[p.length - 2].go(); }
+function openList(tab) {
+  S.tab = tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
+  if (S.sel) select(null); else { renderSide(); refresh(); }
 }
 function cmpSelect(n) {
   const opts = NETS.filter((o) => o.id !== n.id).map((o) => [o, o.areas.filter((x) => n.areas.includes(x)).length])
@@ -1079,14 +1115,14 @@ function sheet() {
   const s = S.sel;
   if (s.t === "set") {
     const a = A[s.ids[0]];
-    return crumb([esc(s.name)]) + `<div class="sheet"><h1>${esc(s.name)}</h1><div class="sub">${s.ids.length > 1 ? "Both sides" : SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.division)}</div>
+    return `<div class="sheet"><h1>${esc(s.name)}</h1><div class="sub">${s.ids.length > 1 ? "Both sides" : SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.division)}</div>
       ${s.text ? `<p>${esc(s.text)}</p>` : ""}<details open><summary>Areas<span class="c">${s.ids.length}</span></summary><div>${s.ids.map((i) => areaRow(i)).join("")}</div></details></div>`;
   }
   if (s.t === "cmp") {
     const na = netById[s.a], nb = netById[s.b], ia = new Set(na.areas), ib = new Set(nb.areas);
     const both = na.areas.filter((x) => ib.has(x)), oa = na.areas.filter((x) => !ib.has(x)), ob = nb.areas.filter((x) => !ia.has(x));
     const rows = (xs) => xs.map((x) => areaIdx[x]).sort(byName).map((i) => areaRow(i)).join("") || `<div style="padding:4px 2px;color:var(--ink3)">None</div>`;
-    return crumb([`<button data-net="${esc(na.id)}">${esc(na.abbr)}</button>`, `<button data-net="${esc(nb.id)}">${esc(nb.abbr)}</button>`]) + `<div class="sheet">
+    return `<div class="sheet">
       <h1>${esc(na.abbr)} and ${esc(nb.abbr)}</h1><div class="sub">${esc(na.name)} and ${esc(nb.name)}</div>
       <div class="kv" style="grid-template-columns:auto 1fr"><span>${swi(CMP.both)}Both</span><span>${both.length} areas</span>
         <span>${swi(CMP.a)}Only ${esc(na.abbr)}</span><span>${oa.length} areas</span><span>${swi(CMP.b)}Only ${esc(nb.abbr)}</span><span>${ob.length} areas</span></div>
@@ -1097,13 +1133,13 @@ function sheet() {
   }
   if (s.t === "area") {
     const a = A[s.id], nets = netsOf[s.id].map((id) => netById[id]);
-    return crumb([`<button data-div="${esc(a.division)}">${esc(a.division)}</button>`]) + `<div class="sheet">
+    return `<div class="sheet">
       <h1>${esc(a.anatomy || a.name)}</h1><div class="sub">${SIDE[a.side]} · ${esc(KIND[a.kind])} · ${esc(a.short)}</div>
       <div class="kv"><span>Division</span><span>${esc(a.division)}</span><span>Networks</span><span>${nets.length ? nets.map((n) => esc(n.abbr)).join(", ") : "None"}</span>
       <span>Volume</span><span>${a.volume.toLocaleString("en-US")} mm³ in the template</span><span>Center</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
-      <div class="acts">${a.kind === "cortex" ? `<button class="act ${S.focus ? "on" : ""}" data-act="focus" title="Fade every other area so this one shows, even on the brain's inner surface (F)">${S.focus ? "✓ Alone" : "Show alone"}</button>` : ""}<button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
-      ${a.side !== "M" ? `<button class="act" data-act="twin" title="Go to the same area in the other hemisphere">${a.side === "L" ? "Right side →" : "Left side →"}</button>` : ""}</div>
+      <div class="acts"><button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
+      ${a.side !== "M" ? `<button class="act" data-act="twin" title="Go to the same area in the other hemisphere">${a.side === "L" ? "Right side →" : "← Left side"}</button>` : ""}</div>
       <details open class="other-nets"><summary>Functional networks<span class="c">${nets.length}</span></summary><div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.name)}</button>`).join("") || "None of Carto's networks holds this area."}</div></details>
       ${a.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${a.subdomains.length}</span></summary><div>${chips(a.subdomains)}</div></details>` : ""}
       <details><summary>Atlas record</summary><div class="kv" style="margin:0"><span>AAL name</span><span>${esc(a.name)}</span><span>Short</span><span>${esc(a.short)}</span><span>Kind</span><span>${esc(a.kind)}</span></div></details></div>`;
@@ -1113,7 +1149,7 @@ function sheet() {
     const byDiv = {}; ids.forEach((i) => byDiv[A[i].division] = (byDiv[A[i].division] || 0) + 1);
     const over = NETS.filter((o) => o.id !== n.id).map((o) => [o.id, o.areas.filter((x) => n.areas.includes(x)).length, o.name]).filter((r) => r[1]).sort((p, q) => q[1] - p[1]).slice(0, 6);
     const c = netColour[n.id];
-    return crumb([esc(n.abbr)]) + `<div class="sheet">
+    return `<div class="sheet">
       <h1>${esc(n.name)}</h1><span class="tag" style="background:${c}22;color:${c}">${esc(n.tag)}</span>
       <p>${esc(TOUR && TOUR.net === n.id ? onlyThis(n.text, n.id) : n.text)}</p>
       <div class="acts other-nets"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
@@ -1125,15 +1161,15 @@ function sheet() {
   }
   const d = s.id, ids = A.map((a, i) => i).filter((i) => A[i].division === d).sort(byName);
   const byNet = {}; ids.forEach((i) => netsOf[i].forEach((id) => byNet[id] = (byNet[id] || 0) + 1));
-  return crumb([esc(d)]) + `<div class="sheet"><h1>${esc(d)}</h1><div class="sub">${ids.length} areas · ${[...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ")}</div>
+  return `<div class="sheet"><h1>${esc(d)}</h1><div class="sub">${ids.length} areas · ${[...new Set(ids.map((i) => KIND[A[i].kind]))].join(", ")}</div>
     <details open><summary>Areas<span class="c">${ids.length}</span></summary><div>${ids.map((i) => areaRow(i)).join("")}</div></details>
     <details open><summary>Networks with areas here<span class="c">${Object.keys(byNet).length}</span></summary><div>${bars(Object.entries(byNet).sort((p, q) => q[1] - p[1]).map(([k, v]) => [k, v, netById[k].name]), (k) => netColour[k], "data-net")}</div></details></div>`;
 }
 $("#scroll").addEventListener("click", (e) => {
   const t = e.target;
-  const go = t.closest("[data-div]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]"), tog = t.closest("[data-toggle]"), back = t.closest("[data-back]"), act = t.closest("[data-act]");
-  if (t.closest("[data-goback]")) return history.back();
-  if (back) return select(null);
+  const go = t.closest("[data-div]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]"), tog = t.closest("[data-toggle]"), act = t.closest("[data-act]");
+  const st = t.closest("[data-step]");
+  if (st) { const x = STEPS[+st.dataset.step]; if (x && x.go) x.go(); return; }
   if (act) return action(act.dataset.act);
   if (go) { e.stopPropagation(); return select({ t: "div", id: go.dataset.div }); }
   if (net) return select({ t: "net", id: net.dataset.net });
@@ -1143,7 +1179,7 @@ $("#scroll").addEventListener("click", (e) => {
 $("#scroll").addEventListener("change", (e) => { const c = e.target.closest("[data-cmp]"); if (c && c.value) select({ t: "cmp", a: c.dataset.cmp, b: c.value }); });
 $("#scroll").addEventListener("mouseover", (e) => { const r = e.target.closest("[data-area]"); hover(r ? +r.dataset.area : -1); });
 $("#scroll").addEventListener("mouseleave", () => hover(-1));
-$$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); S.sel = null; S.focus = false; renderSide(); refresh(); });
+$$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); S.sel = null; S.parent = null; renderSide(); refresh(); });
 $("#sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (!b) return; S.sort[S.tab] = b.dataset.sort; renderSide(); $("#scroll").scrollTop = 0; });
 $("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) { remember(null); S.sel = null; } renderSide(); refresh(); });
 
@@ -1178,36 +1214,37 @@ const past = []; let restoring = false, skipHashUntil = 0;
 const sameSel = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function remember(next, force) {
   if (restoring || (TOUR && !force) || (!force && sameSel(S.sel, next))) return;
-  past.push({ sel: S.sel, focus: S.focus, tab: S.tab });
+  past.push({ sel: S.sel, parent: S.parent, tab: S.tab });
   if (past.length > 60) past.shift();
   history.pushState({ atlas: past.length }, "");
 }
-function describe(st) {
-  const s = st.sel;
-  if (!s) return `the ${st.tab === "anatomy" ? "Anatomy" : "Networks"} list`;
-  if (s.t === "area") { const a = A[s.id]; return `${label(a)}${a.side === "L" ? ", left" : a.side === "R" ? ", right" : ""}${st.focus ? ", alone" : ""}`; }
-  if (s.t === "net") return netById[s.id].name;
-  if (s.t === "cmp") return `${netById[s.a].abbr} and ${netById[s.b].abbr}`;
-  if (s.t === "set") return s.name;
-  return s.id;
-}
-const backBar = () => past.length && !TOUR ? `<button class="backBtn" data-goback="1" title="Back to the view before (browser Back works too)">← Back to ${esc(describe(past[past.length - 1]))}</button>` : "";
 function goBack() {
   const st = past.pop(); if (!st) return;
   restoring = true;
   S.tab = st.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
-  select(st.sel); S.focus = st.focus; renderSide(); refresh();
+  select(st.sel, st.parent);
   restoring = false;
 }
 addEventListener("popstate", () => { if (!past.length) return; skipHashUntil = performance.now() + 300; goBack(); });
-function select(sel) {
+//  An area chosen while a network, a comparison or a division is open stays under it while it holds the area, so
+//  the path, the dimmer network around it and its lines remain; an area outside it starts afresh.
+function parentFor(sel) {
+  if (!sel || sel.t !== "area") return null;
+  const holds = (P) => P && P.t !== "area" && P.t !== "set" && members(P).has(sel.id);
+  if (S.sel && holds(S.sel)) return S.sel;
+  if (S.sel && S.sel.t === "area" && holds(S.parent)) return S.parent;
+  return null;
+}
+function select(sel, parent, opts) {
   remember(sel);
-  S.sel = sel; S.focus = false;
-  //  an area that can hardly be seen from outside is shown alone at once, so choosing it never shows nothing
-  if (sel && sel.t === "area" && A[sel.id].kind === "cortex" && outsideShare(sel.id) < 0.3) S.focus = true;
-  if (sel && (sel.t === "net" || sel.t === "cmp") && S.tab !== "networks") { S.tab = "networks"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "networks")); }
-  if (sel && sel.t === "div" && S.tab !== "anatomy") { S.tab = "anatomy"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "anatomy")); }
+  const fromBrain = opts && opts.fromBrain;
+  S.parent = arguments.length > 1 && parent !== undefined ? parent : parentFor(sel);
+  if (S.parent && S.parent.t === "div") S.parent = null;          // the path already runs through the division
+  S.sel = sel;
+  const tab = sel && sel.t !== "set" ? (sel.t === "net" || sel.t === "cmp" || S.parent ? "networks" : "anatomy") : S.tab;
+  if (tab !== S.tab) { S.tab = tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab)); }
   renderSide(); refresh();
+  if (sel && sel.t === "area" && !fromBrain && !TOUR) turnTo(sel.id);
   if (sel && sel.t === "area") flashArea(sel.id, 1);
   if (sel && sel.t === "cmp") {
     const ib = new Set(netById[sel.b].areas);
@@ -1216,7 +1253,6 @@ function select(sel) {
 }
 function action(a) {
   const i = S.sel.id;
-  if (a === "focus") { S.focus = !S.focus; renderSide(); refresh(); }
   if (a === "centre") centreOn(i);
   if (a === "tour") startTour(tourOfNet(S.sel.id));
   if (a === "uncmp") select({ t: "net", id: S.sel.a });
@@ -1298,7 +1334,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   //  A click on an area chooses it; a click on empty space or on tissue keeps the choice (leave it with the panel's
   //  "← Anatomy", Esc or Back). In a tour, Back and Next move: the brain only names what is under the pointer.
   if (TOUR) return;
-  const h = pick(e); if (h && h.region >= 0) select({ t: "area", id: h.region });
+  const h = pick(e); if (h && h.region >= 0) select({ t: "area", id: h.region }, undefined, { fromBrain: true });
 });
 renderer.domElement.addEventListener("dblclick", (e) => { const h = pick(e); if (h) flyTo(h.point.clone(), null, 260); });
 
@@ -1333,6 +1369,10 @@ addEventListener("click", (e) => {
   if (!e.target.closest("#tourMenu") && !e.target.closest("#bTours")) $("#tourMenu").classList.remove("show");
 });
 $("#cArcs").onchange = (e) => { S.arcs = e.target.checked; refresh(); };
+//  Fading the rest around a chosen area is a lasting choice of the reader's, kept between visits.
+try { S.fadeRest = localStorage.getItem("brainAtlasFade") !== "0"; } catch (e) {}
+$("#cFade").checked = S.fadeRest;
+$("#cFade").onchange = (e) => { S.fadeRest = e.target.checked; try { localStorage.setItem("brainAtlasFade", S.fadeRest ? "1" : "0"); } catch (x) {} refresh(); };
 
 //  ── cutting plane ──
 const CUTVIEW = { cor: [-0.55, 0.35, -1], axi: [-0.35, 1, -0.45], sag: [-1, 0.3, -0.25] };
@@ -1375,6 +1415,18 @@ function onlyThis(text, id) {
 const brief = (t, n = 2) => { const x = String(t || "").match(/[^.!?]+[.!?]+(?=\s|$)/g); return x ? x.slice(0, n).join(" ").trim() : String(t || ""); };
 const ORIGIN = () => new THREE.Vector3();
 const outward = (p) => (p.length() > 18 ? p.clone().normalize().toArray() : HOME);
+//  An area the reader cannot see from where they look (the other side, the far face) turns towards them, the whole
+//  brain still in view. Inner areas show through the faded brain, so they do not move it.
+const insideCache = new Map();
+function insideArea(r) { if (!insideCache.has(r)) insideCache.set(r, outsideShare(r) < 0.3); return insideCache.get(r); }
+function turnTo(r) {
+  if (A[r].kind !== "cortex" || insideArea(r)) return;
+  const p = areaWorld(r), out = new THREE.Vector3(...outward(p));
+  const look = camera.position.clone().sub(controls.target).normalize();
+  if (look.dot(out) > 0.35) return;
+  stopSpin(); clearView();
+  flyTo(new THREE.Vector3(), out.toArray(), Math.max(fitDist(), camera.position.distanceTo(controls.target)), 1.0);
+}
 const areaWorld = (r) => atArea(r, new THREE.Vector3()).add(root.position);
 function tourOfNet(id) {
   const n = netById[id], ids = n.areas.map((x) => areaIdx[x]).filter((i) => i !== undefined);
@@ -1412,9 +1464,8 @@ function tourOfDivisions() {
 }
 function setColour(c) { S.colour = c; $$("#colour button").forEach((x) => x.classList.toggle("on", x.dataset.c === c)); refresh(); }
 function startTour(t) {
-  remember(null, true);
   $("#tourMenu").classList.remove("show"); stopSpin();
-  TOUR = { ...t, i: 0, colour: S.colour };
+  TOUR = { ...t, i: 0, colour: S.colour, from: { sel: S.sel, parent: S.parent } };
   if (S.explode) setExplode(false);
   stage.classList.add("touring"); showStop(0);
 }
@@ -1431,8 +1482,11 @@ function showStop(i) {
 }
 function endTour() {
   if (!TOUR) return;
-  const c = TOUR.colour; TOUR = null; stage.classList.remove("touring");
-  if (S.colour !== c) setColour(c); caption(); renderSide();
+  //  A tour ends where it was started from (the network's page, or the list), so the reader is never left on its
+  //  last stop with no way back.
+  const c = TOUR.colour, from = TOUR.from; TOUR = null; stage.classList.remove("touring");
+  if (S.colour !== c) setColour(c); caption();
+  restoring = true; select(from.sel, from.parent); restoring = false;
 }
 const step = (d) => { if (!TOUR) return; const i = TOUR.i + d; if (i < 0) return; if (i >= TOUR.stops.length) endTour(); else showStop(i); };
 $("#tcPrev").onclick = () => step(-1); $("#tcNext").onclick = () => step(1); $("#tcExit").onclick = endTour;
@@ -1516,12 +1570,11 @@ addEventListener("keydown", (e) => {
   if (k === "e") setExplode(!S.explode);
   else if (k === "l" || k === "n") setNames(!S.names);
   else if (k === "c") { $("#cCortex").checked = !$("#cCortex").checked; S.show.cortex = $("#cCortex").checked; refresh(); }
-  else if (k === "f" && S.sel && S.sel.t === "area") action("focus");
   else if (k === "t") $("#bTheme").click();
   else if (k === "p") setPresent(!S.present);
   else if (TOUR && e.key === "ArrowRight") step(1);
   else if (TOUR && e.key === "ArrowLeft") step(-1);
-  else if (k === "escape") { if (TOUR) endTour(); else if (S.present) setPresent(false); else select(null); }
+  else if (k === "escape") { if (TOUR) endTour(); else if (S.present) setPresent(false); else if (S.sel) up(); }
 });
 
 //  ── names on the brain: the largest areas in sight, named in two columns beside the brain ──
