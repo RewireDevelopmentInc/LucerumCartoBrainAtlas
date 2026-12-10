@@ -1,7 +1,7 @@
 # The focus view (2026-12-10)
 
 **Page side BUILT 2026-12-10** (screenshots `docs/mockups/focus_view_area_built.png`, `focus_view_network_built.png`).
-The Carto side below is still not built.
+Carto side BUILT 2026-12-10 (see "Carto side"); on-screen check pending.
 
 **PAUSED 2026-12-10 (owner):** before the Carto side, the atlas/template line and the AAL ↔ Brodmann plan come
 first: `LucerumCarto/docs/PLAN_atlas_template_brodmann_2026_12_10.md`. Resume the Carto side from "Carto side" below.
@@ -54,30 +54,36 @@ actions, so the clinician sees the brain large (to look, or to explain it to the
 - Browsers refuse full screen without a click on the page, so a link opens the view in the window, not full screen
   (setPresent already swallows the refusal).
 - The `#sel=…` part of a `file://` link is dropped on the Mac (tested 2026-12-10, see "How Carto opens it"): Carto
-  always opens a small forwarding page.
+  opens a copy of the page that sets it itself.
 
-## Carto side (also not built)
+## Carto side (built 2026-12-10)
 
-- Card button: an icon button beside Copy in `qml/Components/LKarInfoCardBody.qml:73` (area and network cards);
-  pass the atlas key (`roiName`, e.g. `Precuneus-L`), not the visible name.
-- Dock row "Brain Atlas" above Carto Assistant in `qml/Docks/LKarAppDock.qml` (~:719); add it to the dock tour
-  rows (`LKarAppDock.qml:1119-1121`).
+- Card button "Open in Brain Atlas" (atlas icon) beside Copy in `qml/Components/LKarInfoCardBody.qml`, on area and
+  network cards: the Parcelation dialog, the network selection dialog and the Dashboard's area and network lists. An
+  area opens by its AAL3 name (`roiName`, e.g. `Precentral-L`), a network by its networks.json `uniqueId` (the card's
+  `assemblyUnitId`, e.g. `SalNAI`; three networks' abbreviations differ from their ids).
+- Dock row "Brain Atlas" above Carto Assistant (`qml/Docks/LKarAppDock.qml`), in the dock tour's third step; it opens
+  the atlas with nothing chosen. Shown only with a company, as the Assistant, and only when the page is there.
 - **Where the page ships (owner, 2026-12-10): in Carto's data folder, not in the program or in Carto's git:**
   `Lucerum/ICBM152/BrainAtlas/brain_atlas.html`, beside that template's atlases. Windows: the `Lucerum` folder next
   to `LucerumCarto.exe`; Mac: `LucerumCarto.app/Contents/Resources/Lucerum/` (filled from `~/Data/Lucerum` when the
   installer is made); dev: `~/Data/Lucerum` (`lkaranalysisproject.cpp:81-110`). `source/build.py` writes that copy
   itself whenever `<data>/ICBM152` exists. Placed 2026-12-10 in `~/Data/Lucerum` and the dev Release bundle.
-- **How Carto finds it:** as `lkarqeegreviewstore.cpp:340-347` finds the template's files: the study's template
-  configuration from `NeuroTemplateManager` (`filter().byType(project->dataConfiguration())`), then
-  `cfg->absoluteFilename(project->templateDataFolder(), cfg->atlasFilename())` gives
-  `…/Lucerum/ICBM152/Atlas/AAL/ICBM152_AAL.atl`; the template folder is the one holding `Atlas/`, and the page is
-  `<template folder>/BrainAtlas/brain_atlas.html`. No folder name written in code. File missing, or the study's atlas
-  is not AAL3 (the page's keys are AAL3 names): the button is hidden. A Manager `Q_INVOKABLE` returns the path (or
-  empty); QML never builds it.
-- **How Carto opens it, tested 2026-12-10 on the Mac:** `QDesktopServices::openUrl` on a `file://` link with
-  `#sel=area:Precuneus-L&mode=focus` opened the default browser **without** the `#…` part (a test page reported an
-  empty hash). A forwarding page works: Carto writes a small `open_atlas.html` in its temp folder holding
-  `location.replace("<page file URL>#sel=…&mode=focus")` and opens that; the test page received the whole hash. So
-  the forwarding page is used on every system, not only if Windows drops it. Still to test on Windows.
+- **How Carto finds it (as built):** `atlasdata::AtlasTables` (told the data root once in main.cpp) knows each
+  template's AAL3 ↔ Brodmann table; the page is `<Lucerum>/<table's template>/BrainAtlas/brain_atlas.html`, and the
+  table must keep its atlases in that template's folder (checked when it loads). The study configurations were not
+  used: they are read when a study opens, and the dock row has no study. A card gets the page only when its atlas is
+  the table's AAL3 atlas (the page's area keys); a Brodmann study's cards have no button. Managers return the path
+  (`brainAtlasPage()`), QML never builds it; the `BrainAtlasStore` (Flux) writes the page's copy and opens it.
+- **How Carto opens it, tested 2026-12-10 on the Mac (Safari, the default browser):**
+  - `QDesktopServices::openUrl` on a `file://` link with `#sel=…` opens the page **without** the `#…` part.
+  - A forwarding page (location.replace to the page with `#…`) fails in Safari: "Ignoring request to load this main
+    resource because it is outside the sandbox". Safari only lets a local page open the file it was handed (an
+    earlier passing test was spoiled: Safari had opened that test file before). The dock row, a direct open, works.
+  - What works and is built: Carto writes a copy of the page to the temp folder
+    (`lucerum_brain_atlas_open.html`) whose first `<head>` script sets `#sel=…&mode=focus` with
+    `history.replaceState` before the page reads it (`atlasdata::pageOpeningOn`), and opens that copy. Checked in
+    Safari on a never-opened file: the focus view on Precentral gyrus.
+  - Still to test on Windows (BX-106).
 - In-app view later: Qt 6.12 WebView (WebView2 on Windows, system web view on the Mac), only when WebView2 is found
   (registry `pv` under `EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`); otherwise the browser.
