@@ -473,6 +473,8 @@ def main() -> None:
     ap.add_argument("--report", type=pathlib.Path, help="write only the report's brain (JSON) here, no page")
     ap.add_argument("--page-only", action="store_true", help="reuse the last anatomy, rewrite only the page")
     args = ap.parse_args()
+    if args.report and args.page_only:
+        ap.error("--report builds the anatomy in full; it cannot be used with --page-only")
     cache = args.out.with_suffix(".payload.json")
     if args.page_only and cache.exists():
         payload = json.loads(cache.read_text(encoding="utf-8"))

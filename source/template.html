@@ -157,6 +157,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #legend:empty { display: none; }
 #legend span { display: inline-flex; align-items: center; gap: 6px; }
 #legend .d { width: 9px; height: 9px; border-radius: 3px; }
+#legend .nt { flex-basis: 100%; justify-content: center; color: var(--ink3); }   /* a note always gets its own line */
 #legend .grad { width: 120px; height: 8px; border-radius: 4px; }
 #legend .cnt { gap: 4px; font-variant-numeric: tabular-nums; }
 #tip { position: absolute; padding: 8px 12px; pointer-events: none; opacity: 0; transition: opacity .1s; max-width: 280px; font-size: 12px; z-index: 5; }
@@ -612,7 +613,8 @@ function areaColour(r) {
 }
 //  Networks per area: 0 (in none of Carto's networks) to the most any area has, on one ramp.
 const MAXNETS = Math.max(...netsOf.map((x) => x.length));
-const RAMP = ["#2E3247", "#3F4F7A", "#4E78A6", "#56A3B0", "#8CC48F", "#D9CF6A", "#FFB347", "#FF7F50"];
+//  Light to deep in Carto's own blues and purples: no network is a pale grey-blue, the most a deep plum.
+const RAMP = ["#DCE1EC", "#C3D1F2", "#97B0EA", "#6288E4", "#2E61DB", "#5B46CF", "#8A35C4", "#6B2386"];
 function countColour(n) {
   const t = (n / MAXNETS) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(t));
   return new THREE.Color(RAMP[i]).lerp(new THREE.Color(RAMP[i + 1]), t - i);
@@ -629,13 +631,18 @@ const ghost = (c) => { const l = c.getHSL({}).l; return c.setHSL(0.62, 0.07, 0.3
 //  name, functions or RDoC sub-domains match; the brain shows the scores on one ramp.
 const HEAT = ["#CBD7F6", "#6288E4", "#2E61DB", "#9732C2"].map((c) => new THREE.Color(c));
 function heat(t) { const x = t * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(x)); return HEAT[i].clone().lerp(HEAT[i + 1], x - i); }
+const MIN_OWN = 4;
 function lightScores(q) {
   if (!q || q.length < 3) return null;
   const hit = (t) => !!t && String(t).toLowerCase().includes(q);
   const nets = new Set(NETS.filter((n) => hit(n.name) || hit(n.abbr) || hit(n.tag) || n.functions.some(hit) || n.subdomains.some(hit)).map((n) => n.id));
-  const sc = A.map((a, r) => (hit(a.anatomy) || hit(a.name) || hit(a.short) || hit(a.text) || a.subdomains.some(hit) ? 1 : 0)
-    + netsOf[r].filter((id) => nets.has(id)).length);
-  return { sc, max: Math.max(...sc), n: sc.filter((x) => x > 0).length, nets: nets.size };
+  //  An area's own text says the most, so when at least MIN_OWN areas mention the word, only they light, brighter the
+  //  more of the matching networks also hold them. A word few areas mention lights through its networks instead.
+  const own = A.map((a) => hit(a.anatomy) || hit(a.name) || hit(a.short) || hit(a.text) || a.subdomains.some(hit));
+  const inNets = A.map((a, r) => netsOf[r].filter((id) => nets.has(id)).length);
+  const byOwn = own.filter(Boolean).length >= MIN_OWN;
+  const sc = A.map((a, r) => byOwn ? (own[r] ? 1 + inNets[r] : 0) : (own[r] ? 1 : 0) + inNets[r]);
+  return { sc, max: Math.max(...sc), n: sc.filter((x) => x > 0).length, nets: nets.size, byOwn };
 }
 function refresh() {
   const set = members(S.sel);
@@ -729,7 +736,9 @@ function renderSide() {
     }
   }
   const L = lightScores(S.q);
-  const note = L && L.max ? `<div class="lit">Lit on the brain: <b>${L.n} areas</b> linked to “${esc(S.q)}” by their own text${L.nets ? ` or by ${L.nets} network${L.nets === 1 ? "" : "s"} that hold them` : ""}.</div>` : "";
+  const note = L && L.max ? `<div class="lit">${L.byOwn
+    ? `Lit on the brain: the <b>${L.n} areas</b> whose own description mentions “${esc(S.q)}”${L.nets ? `; brighter when more of the ${L.nets} network${L.nets === 1 ? "" : "s"} linked to it also hold them` : ""}.`
+    : `Lit on the brain: <b>${L.n} areas</b> linked to “${esc(S.q)}” by their own text${L.nets ? ` or by ${L.nets} network${L.nets === 1 ? "" : "s"} that hold them` : ""}.`}</div>` : "";
   el.innerHTML = note + (h || `<div style="padding:16px;color:var(--ink3)">No names match “${esc(S.q)}”.</div>`);
 }
 function bars(rows, colourOf, attr) {
@@ -817,8 +826,35 @@ $$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$(
 $("#sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (!b) return; S.sort[S.tab] = b.dataset.sort; renderSide(); $("#scroll").scrollTop = 0; });
 $("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) S.sel = null; renderSide(); refresh(); });
 
+//  How much of a cortical area can be seen from outside the brain as it stands now: rays come in along the surface's
+//  own normals at up to 80 of its vertices and count those that reach it first. The medial wall, the insula and the
+//  orbital surface score low; they are hidden behind the other hemisphere, the operculum or the temporal lobe.
+const seeRay = new THREE.Raycaster(), seeN = new THREE.Vector3(), seeP = new THREE.Vector3(), seeM = new THREE.Matrix3();
+function outsideShare(r) {
+  root.updateMatrixWorld(true);
+  let seen = 0, tried = 0;
+  for (const grp of piecesOf[r]) {
+    if (!grp.visible) continue;
+    const solid = grp.userData.solid, pos = solid.geometry.attributes.position, nrm = solid.geometry.attributes.normal, reg = grp.userData.reg;
+    const mine = []; for (let k = 0; k < reg.length; k++) if (reg[k] === r + 1) mine.push(k);
+    const step = Math.max(1, Math.floor(mine.length / 80));
+    seeM.getNormalMatrix(solid.matrixWorld);
+    for (let j = 0; j < mine.length; j += step) {
+      const k = mine[j];
+      seeP.fromBufferAttribute(pos, k).applyMatrix4(solid.matrixWorld);
+      seeN.fromBufferAttribute(nrm, k).applyMatrix3(seeM).normalize();
+      seeRay.set(seeP.clone().addScaledVector(seeN, 400), seeN.clone().negate());
+      const h = seeRay.intersectObjects(pickables, false).find((x) => x.object.userData.piece.visible);
+      tried++;
+      if (h && regionAt(h).r === r) seen++;
+    }
+  }
+  return tried ? seen / tried : 1;
+}
 function select(sel) {
   S.sel = sel; S.focus = false;
+  //  an area that can hardly be seen from outside is shown alone at once, so choosing it never shows nothing
+  if (sel && sel.t === "area" && A[sel.id].kind === "cortex" && outsideShare(sel.id) < 0.3) S.focus = true;
   if (sel && (sel.t === "net" || sel.t === "cmp") && S.tab !== "networks") { S.tab = "networks"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "networks")); }
   if (sel && sel.t === "div" && S.tab !== "anatomy") { S.tab = "anatomy"; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "anatomy")); }
   renderSide(); refresh();
@@ -834,7 +870,7 @@ function action(a) {
 
 //  ── legend ──
 function legend() {
-  const L = $("#legend"), note = (t) => `<span style="color:var(--ink3)">${t}</span>`;
+  const L = $("#legend"), note = (t) => `<span class="nt">${t}</span>`;
   const lines = arcEdges.length ? note("Lines join the network's areas: they show membership, not measured connections") : "";
   if (S.light) {
     L.innerHTML = S.light.max ? `<span>Linked to “${esc(S.q)}”</span><span class="grad" style="background:linear-gradient(90deg,#CBD7F6,#6288E4,#2E61DB,#9732C2)"></span>`
@@ -850,7 +886,7 @@ function legend() {
   if (S.colour === "divisions") L.innerHTML = D.divisions.map((d) => `<span><i class="d" style="background:${divColour[d]}"></i>${esc(d)}</span>`).join("");
   else if (S.colour === "networks" && !(S.sel && S.sel.t === "net")) {
     const key = `<span>Networks holding each area</span>${Array.from({ length: MAXNETS + 1 }, (_, n) => `<span class="cnt" title="${n} network${n === 1 ? "" : "s"}"><i class="d" style="background:${countColour(n).getStyle()}"></i>${n}</span>`).join("")}`;
-    L.innerHTML = `${key}<span style="color:var(--ink3)">· choose a network on the left to see it alone</span>`;
+    L.innerHTML = key + note("Choose a network on the left to see it alone");
   }
   else if (S.colour === "networks") L.innerHTML = `<span><i class="d" style="background:${netColour[S.sel.id]}"></i>${esc(netById[S.sel.id].name)}</span>` + lines;
   else L.innerHTML = "";
@@ -1275,7 +1311,7 @@ if (intro) {
 }
 $("#loading").remove();
 frame();
-window.__brain = { THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
+window.__brain = { outsideShare, THREE, camera, controls, pieces, S, setExplode, select, setView, startTour, tourOfNet, tourOfDivisions, setPresent, applyCut, arcs: () => arcEdges.length };
 </script>
 </body>
 </html>
