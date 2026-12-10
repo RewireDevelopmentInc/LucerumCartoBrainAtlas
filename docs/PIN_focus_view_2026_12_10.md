@@ -53,8 +53,8 @@ actions, so the clinician sees the brain large (to look, or to explain it to the
 - The network caption runs to seven lines and covers the front of the brain: cut it to two sentences, as areas get.
 - Browsers refuse full screen without a click on the page, so a link opens the view in the window, not full screen
   (setPresent already swallows the refusal).
-- The `#sel=…` part of a `file://` link may be dropped by Windows when Carto hands the file to the browser: test on
-  Windows; if it is dropped, Carto opens a small helper page that forwards to the atlas.
+- The `#sel=…` part of a `file://` link is dropped on the Mac (tested 2026-12-10, see "How Carto opens it"): Carto
+  always opens a small forwarding page.
 
 ## Carto side (also not built)
 
@@ -62,7 +62,22 @@ actions, so the clinician sees the brain large (to look, or to explain it to the
   pass the atlas key (`roiName`, e.g. `Precuneus-L`), not the visible name.
 - Dock row "Brain Atlas" above Carto Assistant in `qml/Docks/LKarAppDock.qml` (~:719); add it to the dock tour
   rows (`LKarAppDock.qml:1119-1121`).
-- Ship `brain_atlas.html` as a plain file (Mac `Contents/Resources/atlas/`, Windows `atlas/` next to the exe), the
-  way `licences/` is copied (`CMakeLists.txt:2888-2899`, Release only; hide the button when the file is missing).
+- **Where the page ships (owner, 2026-12-10): in Carto's data folder, not in the program or in Carto's git:**
+  `Lucerum/ICBM152/BrainAtlas/brain_atlas.html`, beside that template's atlases. Windows: the `Lucerum` folder next
+  to `LucerumCarto.exe`; Mac: `LucerumCarto.app/Contents/Resources/Lucerum/` (filled from `~/Data/Lucerum` when the
+  installer is made); dev: `~/Data/Lucerum` (`lkaranalysisproject.cpp:81-110`). `source/build.py` writes that copy
+  itself whenever `<data>/ICBM152` exists. Placed 2026-12-10 in `~/Data/Lucerum` and the dev Release bundle.
+- **How Carto finds it:** as `lkarqeegreviewstore.cpp:340-347` finds the template's files: the study's template
+  configuration from `NeuroTemplateManager` (`filter().byType(project->dataConfiguration())`), then
+  `cfg->absoluteFilename(project->templateDataFolder(), cfg->atlasFilename())` gives
+  `…/Lucerum/ICBM152/Atlas/AAL/ICBM152_AAL.atl`; the template folder is the one holding `Atlas/`, and the page is
+  `<template folder>/BrainAtlas/brain_atlas.html`. No folder name written in code. File missing, or the study's atlas
+  is not AAL3 (the page's keys are AAL3 names): the button is hidden. A Manager `Q_INVOKABLE` returns the path (or
+  empty); QML never builds it.
+- **How Carto opens it, tested 2026-12-10 on the Mac:** `QDesktopServices::openUrl` on a `file://` link with
+  `#sel=area:Precuneus-L&mode=focus` opened the default browser **without** the `#…` part (a test page reported an
+  empty hash). A forwarding page works: Carto writes a small `open_atlas.html` in its temp folder holding
+  `location.replace("<page file URL>#sel=…&mode=focus")` and opens that; the test page received the whole hash. So
+  the forwarding page is used on every system, not only if Windows drops it. Still to test on Windows.
 - In-app view later: Qt 6.12 WebView (WebView2 on Windows, system web view on the Mac), only when WebView2 is found
   (registry `pv` under `EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`); otherwise the browser.

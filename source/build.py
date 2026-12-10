@@ -568,6 +568,13 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page, encoding="utf-8")
     print(f"{args.out}  {args.out.stat().st_size / 1e6:.1f} MB  {len(payload['pieces'])} pieces")
+    #  Carto ships the page with its data, not in the program: <data>/ICBM152/BrainAtlas/brain_atlas.html, found through
+    #  the data folder Carto reads everything else from. Written only where that template's data is.
+    if (args.data / "ICBM152").is_dir():
+        shipped = args.data / "ICBM152" / "BrainAtlas" / "brain_atlas.html"
+        shipped.parent.mkdir(exist_ok=True)
+        shipped.write_text(page, encoding="utf-8")
+        print(f"{shipped}  (Carto's data copy)")
 
 
 if __name__ == "__main__":
