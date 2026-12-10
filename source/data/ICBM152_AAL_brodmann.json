@@ -1,0 +1,609 @@
+{
+  "format": "lucerum.atlas-area-correspondence",
+  "version": 1,
+  "template": "ICBM152",
+  "atlases": {
+    "aal": "ICBM152/Atlas/AAL/ICBM152_AAL.atl",
+    "brodmann": "ICBM152/Atlas/BA/ICBM152_BA.atl"
+  },
+  "about": "Each AAL3 area's Brodmann areas, as the Lucerum clinical team accepted them. Carto shows them in every area's information (and, read backwards, a Brodmann area's AAL3 areas); the NeuroGuide export sends them. An empty list: the area has no Brodmann area. Brodmann 31 and 33 are named here but have no area in the ICBM152_BA atlas.",
+  "source": "LucerumAALv3_vs_ANI_atlas_26Aug26.xlsx, sheet 'AAL3 Lucerum_vsANI', column 'ANI atlas correspondance accepted' -- the team's workbook keeps their original correspondence beside the accepted one (change record: NeuroGuide_BA_correspondence_proposed_changes.xlsx)",
+  "acceptedBy": "Lucerum clinical team",
+  "acceptedOn": "2026-08-29",
+  "areaCount": 166,
+  "withoutBrodmannCount": 16,
+  "areas": {
+    "ACC_pre-L": [
+      "32-L",
+      "33-L",
+      "24-L"
+    ],
+    "ACC_pre-R": [
+      "32-R",
+      "33-R",
+      "24-R"
+    ],
+    "ACC_sub-L": [
+      "25-L"
+    ],
+    "ACC_sub-R": [
+      "25-R"
+    ],
+    "ACC_sup-L": [
+      "24-L",
+      "32-L"
+    ],
+    "ACC_sup-R": [
+      "24-R",
+      "32-R"
+    ],
+    "Amygdala-L": [
+      "70-L"
+    ],
+    "Amygdala-R": [
+      "70-R"
+    ],
+    "Angular-L": [
+      "39-L"
+    ],
+    "Angular-R": [
+      "39-R"
+    ],
+    "Calcarine-L": [
+      "17-L",
+      "18-L"
+    ],
+    "Calcarine-R": [
+      "17-R",
+      "18-R"
+    ],
+    "Caudate-L": [],
+    "Caudate-R": [],
+    "Cerebellum_10-L": [
+      "58-L"
+    ],
+    "Cerebellum_10-R": [
+      "58-R"
+    ],
+    "Cerebellum_3-L": [
+      "52-L"
+    ],
+    "Cerebellum_3-R": [
+      "52-R"
+    ],
+    "Cerebellum_4_5-L": [
+      "53-L"
+    ],
+    "Cerebellum_4_5-R": [
+      "53-R"
+    ],
+    "Cerebellum_6-L": [
+      "54-L"
+    ],
+    "Cerebellum_6-R": [
+      "54-R"
+    ],
+    "Cerebellum_7b-L": [
+      "55-L"
+    ],
+    "Cerebellum_7b-R": [
+      "55-R"
+    ],
+    "Cerebellum_8-L": [
+      "56-L"
+    ],
+    "Cerebellum_8-R": [
+      "56-R"
+    ],
+    "Cerebellum_9-L": [
+      "57-L"
+    ],
+    "Cerebellum_9-R": [
+      "57-R"
+    ],
+    "Cerebellum_Crus1-L": [
+      "50-L"
+    ],
+    "Cerebellum_Crus1-R": [
+      "50-R"
+    ],
+    "Cerebellum_Crus2-L": [
+      "51-L"
+    ],
+    "Cerebellum_Crus2-R": [
+      "51-R"
+    ],
+    "Cuneus-L": [
+      "18-L",
+      "19-L"
+    ],
+    "Cuneus-R": [
+      "18-R",
+      "19-R"
+    ],
+    "Fusiform-L": [
+      "19-L",
+      "20-L",
+      "36-L",
+      "37-L"
+    ],
+    "Fusiform-R": [
+      "19-R",
+      "20-R",
+      "36-R",
+      "37-R"
+    ],
+    "Heschl-L": [
+      "41-L",
+      "42-L"
+    ],
+    "Heschl-R": [
+      "41-R",
+      "42-R"
+    ],
+    "Hippocampus-L": [
+      "48-L"
+    ],
+    "Hippocampus-R": [
+      "48-R"
+    ],
+    "Frontal_Inf_Oper-L": [
+      "44-L"
+    ],
+    "Frontal_Inf_Oper-R": [
+      "44-R"
+    ],
+    "Frontal_Inf_Orb_2-L": [
+      "47-L"
+    ],
+    "Frontal_Inf_Orb_2-R": [
+      "47-R"
+    ],
+    "Frontal_Inf_Tri-L": [
+      "45-L",
+      "47-L"
+    ],
+    "Frontal_Inf_Tri-R": [
+      "45-R",
+      "47-R"
+    ],
+    "Insula-L": [
+      "13-L",
+      "14-L"
+    ],
+    "Insula-R": [
+      "13-R",
+      "14-R"
+    ],
+    "Occipital_Inf-L": [
+      "18-L",
+      "19-L",
+      "37-L"
+    ],
+    "Occipital_Inf-R": [
+      "18-R",
+      "19-R",
+      "37-R"
+    ],
+    "Parietal_Inf-L": [
+      "40-L"
+    ],
+    "Parietal_Inf-R": [
+      "40-R"
+    ],
+    "Temporal_Inf-L": [
+      "20-L",
+      "37-L"
+    ],
+    "Temporal_Inf-R": [
+      "20-R",
+      "37-R"
+    ],
+    "Lingual-L": [
+      "17-L",
+      "18-L",
+      "19-L",
+      "30-L",
+      "37-L"
+    ],
+    "Lingual-R": [
+      "17-R",
+      "18-R",
+      "19-R",
+      "30-R",
+      "37-R"
+    ],
+    "Cingulate_Mid-L": [
+      "23-L",
+      "24-L"
+    ],
+    "Cingulate_Mid-R": [
+      "23-R",
+      "24-R"
+    ],
+    "Frontal_Mid_2-L": [
+      "9-L",
+      "46-L",
+      "8-L"
+    ],
+    "Frontal_Mid_2-R": [
+      "9-R",
+      "46-R",
+      "8-R"
+    ],
+    "Occipital_Mid-L": [
+      "19-L",
+      "18-L",
+      "37-L",
+      "39-L"
+    ],
+    "Occipital_Mid-R": [
+      "18-R",
+      "19-R",
+      "37-R",
+      "39-R"
+    ],
+    "Temporal_Mid-L": [
+      "20-L",
+      "21-L",
+      "22-L",
+      "37-L",
+      "39-L"
+    ],
+    "Temporal_Mid-R": [
+      "20-R",
+      "21-R",
+      "22-R",
+      "37-R",
+      "39-R"
+    ],
+    "N_Acc-L": [
+      "71-L"
+    ],
+    "N_Acc-R": [
+      "71-R"
+    ],
+    "OFCant-L": [
+      "11-L"
+    ],
+    "OFCant-R": [
+      "11-R"
+    ],
+    "OFClat-L": [
+      "47-L"
+    ],
+    "OFClat-R": [
+      "47-R"
+    ],
+    "OFCmed-L": [
+      "11-L"
+    ],
+    "OFCmed-R": [
+      "11-R"
+    ],
+    "OFCpost-L": [
+      "47-L"
+    ],
+    "OFCpost-R": [
+      "47-R"
+    ],
+    "Olfactory-L": [
+      "11-L",
+      "34-L",
+      "28-L"
+    ],
+    "Olfactory-R": [
+      "11-R",
+      "34-R",
+      "28-R"
+    ],
+    "Pallidum-L": [],
+    "Pallidum-R": [],
+    "Cingulate_Post-L": [
+      "23-L",
+      "26-L",
+      "29-L",
+      "30-L",
+      "31-L",
+      "33-L"
+    ],
+    "Cingulate_Post-R": [
+      "23-R",
+      "26-R",
+      "29-R",
+      "30-R",
+      "31-R",
+      "33-R"
+    ],
+    "Paracentral_Lobule-L": [
+      "4-L",
+      "6-L"
+    ],
+    "Paracentral_Lobule-R": [
+      "4-R",
+      "6-R"
+    ],
+    "Precuneus-L": [
+      "5-L",
+      "7-L",
+      "31-L"
+    ],
+    "Precuneus-R": [
+      "5-R",
+      "7-R",
+      "31-R"
+    ],
+    "Frontal_Med_Orb-L": [
+      "11-L",
+      "10-L"
+    ],
+    "Frontal_Med_Orb-R": [
+      "11-R",
+      "10-R"
+    ],
+    "ParaHippocampal-L": [
+      "27-L",
+      "28-L",
+      "35-L",
+      "36-L"
+    ],
+    "ParaHippocampal-R": [
+      "27-R",
+      "28-R",
+      "35-R",
+      "36-R"
+    ],
+    "Postcentral-L": [
+      "1-L",
+      "2-L",
+      "3-L"
+    ],
+    "Postcentral-R": [
+      "1-R",
+      "2-R",
+      "3-R"
+    ],
+    "Precentral-L": [
+      "4-L",
+      "6-L"
+    ],
+    "Precentral-R": [
+      "4-R",
+      "6-R"
+    ],
+    "Putamen-L": [],
+    "Putamen-R": [],
+    "Raphe_D-M": [],
+    "Raphe_M-M": [],
+    "Rectus-L": [
+      "11-L"
+    ],
+    "Rectus-R": [
+      "11-R"
+    ],
+    "Red_N-L": [
+      "69-L"
+    ],
+    "Red_N-R": [
+      "69-R"
+    ],
+    "Rolandic_Oper-L": [
+      "6-L",
+      "43-L"
+    ],
+    "Rolandic_Oper-R": [
+      "6-R",
+      "43-R"
+    ],
+    "Frontal_Sup_2-L": [
+      "9-L",
+      "46-L"
+    ],
+    "Frontal_Sup_2-R": [
+      "9-R",
+      "46-R"
+    ],
+    "Frontal_Sup_Medial-L": [
+      "8-L",
+      "9-L",
+      "10-L"
+    ],
+    "Frontal_Sup_Medial-R": [
+      "8-R",
+      "9-R",
+      "10-R"
+    ],
+    "Supp_Motor_Area-L": [
+      "6-L",
+      "8-L",
+      "32-L"
+    ],
+    "Supp_Motor_Area-R": [
+      "6-R",
+      "8-R",
+      "32-R"
+    ],
+    "SupraMarginal-L": [
+      "2-L",
+      "39-L",
+      "40-L",
+      "43-L"
+    ],
+    "SupraMarginal-R": [
+      "2-R",
+      "39-R",
+      "40-R",
+      "43-R"
+    ],
+    "SN_pc-L": [],
+    "SN_pc-R": [],
+    "SN_pr-L": [],
+    "SN_pr-R": [],
+    "Occipital_Sup-L": [
+      "7-L",
+      "18-L",
+      "19-L"
+    ],
+    "Occipital_Sup-R": [
+      "7-R",
+      "18-R",
+      "19-R"
+    ],
+    "Parietal_Sup-L": [
+      "5-L",
+      "7-L"
+    ],
+    "Parietal_Sup-R": [
+      "5-R",
+      "7-R"
+    ],
+    "Temporal_Sup-L": [
+      "41-L",
+      "42-L",
+      "22-L",
+      "21-L"
+    ],
+    "Temporal_Sup-R": [
+      "41-R",
+      "42-R",
+      "22-R",
+      "21-R"
+    ],
+    "Thal_AV-L": [
+      "49-L"
+    ],
+    "Thal_AV-R": [
+      "49-R"
+    ],
+    "Thal_IL-L": [
+      "49-L"
+    ],
+    "Thal_IL-R": [
+      "49-R"
+    ],
+    "Thal_LGN-L": [
+      "49-L"
+    ],
+    "Thal_LGN-R": [
+      "49-R"
+    ],
+    "Thal_LP-L": [
+      "49-L"
+    ],
+    "Thal_LP-R": [
+      "49-R"
+    ],
+    "Thal_MDl-L": [
+      "49-L"
+    ],
+    "Thal_MDl-R": [
+      "49-R"
+    ],
+    "Thal_MDm-L": [
+      "49-L"
+    ],
+    "Thal_MDm-R": [
+      "49-R"
+    ],
+    "Thal_MGN-L": [
+      "49-L"
+    ],
+    "Thal_MGN-R": [
+      "49-R"
+    ],
+    "Temporal_Pole_Mid-L": [
+      "20-L",
+      "36-L",
+      "38-L"
+    ],
+    "Temporal_Pole_Mid-R": [
+      "20-R",
+      "36-R",
+      "38-R"
+    ],
+    "Temporal_Pole_Sup-L": [
+      "38-L",
+      "28-L"
+    ],
+    "Temporal_Pole_Sup-R": [
+      "38-R",
+      "28-R"
+    ],
+    "Thal_PuI-L": [
+      "49-L"
+    ],
+    "Thal_PuI-R": [
+      "49-R"
+    ],
+    "Thal_PuL-L": [
+      "49-L"
+    ],
+    "Thal_PuL-R": [
+      "49-R"
+    ],
+    "Thal_PuA-L": [
+      "49-L"
+    ],
+    "Thal_PuA-R": [
+      "49-R"
+    ],
+    "Thal_PuM-L": [
+      "49-L"
+    ],
+    "Thal_PuM-R": [
+      "49-R"
+    ],
+    "Thal_Re-L": [
+      "49-L"
+    ],
+    "Thal_Re-R": [
+      "49-R"
+    ],
+    "Thal_VA-L": [
+      "49-L"
+    ],
+    "Thal_VA-R": [
+      "49-R"
+    ],
+    "Thal_VL-L": [
+      "49-L"
+    ],
+    "Thal_VL-R": [
+      "49-R"
+    ],
+    "Thal_VPL-L": [
+      "49-L"
+    ],
+    "Thal_VPL-R": [
+      "49-R"
+    ],
+    "Vermis_1_2-M": [
+      "59-M"
+    ],
+    "Vermis_10-M": [
+      "66-M"
+    ],
+    "Vermis_3-M": [
+      "60-M"
+    ],
+    "Vermis_4_5-M": [
+      "61-M"
+    ],
+    "Vermis_6-M": [
+      "62-M"
+    ],
+    "Vermis_7-M": [
+      "63-M"
+    ],
+    "Vermis_8-M": [
+      "64-M"
+    ],
+    "Vermis_9-M": [
+      "65-M"
+    ],
+    "VTA-L": [],
+    "VTA-R": [],
+    "LC-L": [],
+    "LC-R": []
+  }
+}
