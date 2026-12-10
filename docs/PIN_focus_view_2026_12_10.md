@@ -3,6 +3,9 @@
 **Page side BUILT 2026-12-10** (screenshots `docs/mockups/focus_view_area_built.png`, `focus_view_network_built.png`).
 The Carto side below is still not built.
 
+**PAUSED 2026-12-10 (owner):** before the Carto side, the atlas/template line and the AAL ↔ Brodmann plan come
+first: `LucerumCarto/docs/PLAN_atlas_template_brodmann_2026_12_10.md`. Resume the Carto side from "Carto side" below.
+
 ## Built: what the caption shows (what Carto's own card shows)
 
 Read from Carto: `src/qeeg/atlasinformationprovider.cpp` (nodeContent, networkContent), `src/utils/infocontent.cpp`
