@@ -1131,7 +1131,8 @@ function regionAt(hit) {
   const grp = hit.object.userData.piece, r = grp.userData.reg[hit.face.a] - 1;
   return { grp, r };
 }
-function shown(grp, r) { return grp.visible && (r >= 0 ? cur[r].a > 0.5 : grp.userData.tissue.a > 0.5); }
+//  judged by where each fade is going, so names laid out mid-fade never land on areas that are fading away
+function shown(grp, r) { return grp.visible && (r >= 0 ? tgt[r].a > 0.5 : grp.userData.tissueT.a > 0.5); }
 function castAt(x, y) {
   ndc.set(x, y); ray.setFromCamera(ndc, camera);
   for (const h of ray.intersectObjects(pickables, false)) {
