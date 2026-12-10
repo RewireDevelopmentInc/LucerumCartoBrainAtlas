@@ -30,9 +30,14 @@ input { font: inherit; }
 #app { position: absolute; inset: 0; display: grid; grid-template-columns: 340px 1fr; grid-template-rows: 64px 1fr; gap: 12px; padding: 0 12px 12px; }
 /* top bar: on the frame, as Carto's page head */
 #bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 4px; z-index: 3; }
-#logo { display: flex; align-items: center; gap: 14px; width: 324px; white-space: nowrap; }
-#logo img { height: 26px; display: block; }
-#logo b { font-size: 22px; font-weight: 700; color: var(--primary); letter-spacing: -.2px; padding-left: 14px; border-left: 1px solid #C9CCD2; line-height: 28px; }
+/*  The brand lockup as LucerumCarto Express draws it (LKarExpBrandLockup, sidebar size): Carto's icon, then
+    "LucerumCarto" (Carto's logo with its mark clipped off, the lettering starts at 21.5 %) and the product under it. */
+#logo { display: flex; align-items: center; gap: 8px; width: 324px; white-space: nowrap; padding-left: 6px; }
+#logo .mark { width: 40px; height: 40px; display: block; }
+#logo .word { display: flex; flex-direction: column; }
+#logo .lettering { width: 141px; height: 33px; overflow: hidden; position: relative; }
+#logo .lettering img { position: absolute; left: -38.7px; top: 0; width: 180px; height: 33px; }
+#logo b { font-size: 16px; font-weight: 600; color: var(--primary); line-height: 20px; }
 #logo small { display: none; }
 .pill { display: inline-flex; align-items: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 3px; box-shadow: var(--shadow); }
 .pill > span { color: var(--ink3); font-size: 11.5px; font-weight: 500; padding: 0 6px 0 10px; }
@@ -227,7 +232,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 <body>
 <div id="app">
   <header id="bar">
-    <div id="logo"><img src="__CARTO_LOGO__" alt="LucerumCarto"><b>Brain Atlas</b></div>
+    <div id="logo"><img class="mark" src="__CARTO_ICON__" alt=""><div class="word"><span class="lettering"><img src="__CARTO_LOGO__" alt="LucerumCarto"></span><b>Brain Atlas</b></div></div>
     <div class="pill" id="colour"><span>Colour</span><button data-c="regions" class="on">Area colours</button><button data-c="divisions">Divisions</button><button data-c="networks">Networks</button><button data-c="tissue">Tissue</button></div>
     <div class="grow"></div>
     <button class="tbtn" id="bExplode" title="Exploded view (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Explode <kbd>E</kbd></button>

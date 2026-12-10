@@ -440,6 +440,7 @@ VENDOR = HERE / "vendor"
 FONTS = HERE / "assets" / "fonts"
 POPPINS = ((400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold"))
 CARTO_LOGO = HERE / "assets" / "logos" / "Lucerum Carto Light Mode.svg"
+CARTO_ICON = HERE / "assets" / "logos" / "Carto Icon.svg"
 #  The page's imports, each written into the import map as a data: URL, so the page needs no network.
 LIBRARIES = {"three": "three.module.min.js", "three/addons/controls/OrbitControls.js": "OrbitControls.js",
              "three/addons/environments/RoomEnvironment.js": "RoomEnvironment.js", "three-mesh-bvh": "three-mesh-bvh.module.js"}
@@ -459,6 +460,7 @@ def inline_libraries(page: str) -> str:
                       for w, n in POPPINS)
     page = page.replace("/*__FONTS__*/", faces)
     page = page.replace("__CARTO_LOGO__", "data:image/svg+xml;base64," + base64.b64encode(CARTO_LOGO.read_bytes()).decode("ascii"))
+    page = page.replace("__CARTO_ICON__", "data:image/svg+xml;base64," + base64.b64encode(CARTO_ICON.read_bytes()).decode("ascii"))
     return page.replace("__IMPORTMAP__", json.dumps({"imports": imports}))
 
 
