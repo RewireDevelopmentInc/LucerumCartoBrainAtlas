@@ -904,8 +904,8 @@ function sheet() {
       <div class="kv"><span>Division</span><span>${esc(a.division)}</span><span>Networks</span><span>${nets.length ? nets.map((n) => esc(n.abbr)).join(", ") : "None"}</span>
       <span>Volume</span><span>${(a.volume / 1000).toFixed(1)} cm³ in the template</span><span>Centre</span><span>MNI ${a.centre.map((x) => x.toFixed(0)).join(", ")}</span></div>
       ${a.text ? `<p>${esc(a.text)}</p>` : ""}
-      <div class="acts"><button class="act ${S.focus || a.kind !== "cortex" ? "on" : ""}" data-act="focus">Focus</button><button class="act" data-act="centre">Centre</button>
-      ${a.side !== "M" ? `<button class="act" data-act="twin">Other side</button>` : ""}</div>
+      <div class="acts">${a.kind === "cortex" ? `<button class="act ${S.focus ? "on" : ""}" data-act="focus" title="Fade every other area so this one shows, even on the brain's inner surface (F)">${S.focus ? "✓ Alone" : "Show alone"}</button>` : ""}<button class="act" data-act="centre" title="Turn the camera and zoom in on this area">Zoom in</button>
+      ${a.side !== "M" ? `<button class="act" data-act="twin" title="Go to the same area in the other hemisphere">${a.side === "L" ? "Right side →" : "Left side →"}</button>` : ""}</div>
       <details open><summary>Functional networks<span class="c">${nets.length}</span></summary><div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.name)}</button>`).join("") || "None of Carto's networks holds this area."}</div></details>
       ${a.subdomains.length ? `<details><summary>RDoC sub-domains<span class="c">${a.subdomains.length}</span></summary><div>${chips(a.subdomains)}</div></details>` : ""}
       <details><summary>Atlas record</summary><div class="kv" style="margin:0"><span>AAL name</span><span>${esc(a.name)}</span><span>Short</span><span>${esc(a.short)}</span><span>Kind</span><span>${esc(a.kind)}</span></div></details></div>`;

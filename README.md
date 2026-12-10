@@ -1,4 +1,4 @@
-# Lucerum Brain Atlas
+# LucerumCarto Brain Atlas
 
 An interactive 3D atlas of the brain, given to people with the Carto report. One self-contained page,
 `brain_atlas.html`: it opens in any recent browser, offline, with nothing to install.
