@@ -136,12 +136,7 @@ input { font: inherit; }
 .ar .s { color: var(--ink3); font-size: 11.5px; }
 
 /* sheet */
-.path { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 10px 8px 2px; padding: 7px 12px; border-radius: 12px; background: var(--primary10); font-size: 12.5px; color: var(--ink3); }
-.path button { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; }
-.path button:hover { text-decoration: underline; }
-.path .up { padding-right: 2px; }
-.path b { color: var(--ink); font-weight: 600; }
-.sheet { padding: 4px 8px; }
+.sheet { padding: 10px 8px 4px; }
 .sheet h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.2px; margin: 6px 0 2px; font-weight: 700; color: var(--primary); }
 .sheet .sub { color: var(--ink2); margin-bottom: 10px; }
 .sheet .tag { display: inline-block; font-weight: 600; font-size: 12px; padding: 2px 10px; border-radius: 99px; margin: 2px 0 8px; }
@@ -175,13 +170,22 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #stage canvas { display: block; outline: none; }
 #overlay { position: absolute; inset: 0; pointer-events: none; }
 .ori { position: absolute; color: var(--ink3); font: 600 11px var(--font); letter-spacing: 1px; }
-#hintTop { position: absolute; top: 58px; left: 30px; color: var(--ink3); font-size: 12px; }
-/*  The template and the atlas, always on screen: top left, or beside Display in presentation and the focus view. */
-#srcLine { position: absolute; top: 14px; left: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 14px;
-  border-radius: 99px; font-size: 12.5px; color: var(--ink3); white-space: nowrap; pointer-events: none; }
+/*  Top left: where the reader is (the path from the list down to the choice; each step goes back to it, ← and Esc
+    go up one) and, under it, how to move the brain. */
+#tl { position: absolute; top: 14px; left: 16px; right: 120px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+#crumbs { display: none; align-items: center; flex-wrap: wrap; gap: 4px 6px; max-width: 100%; padding: 7px 14px; border-radius: 18px; font-size: 12.5px; color: var(--ink3); pointer-events: auto; }
+#crumbs.show { display: flex; }
+#crumbs button { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; }
+#crumbs button:hover { text-decoration: underline; }
+#crumbs .up { padding-right: 2px; }
+#crumbs b { color: var(--ink); font-weight: 600; }
+#app.fv #crumbs.show { display: none; }   /* the focus view's caption has its own way up */
+#hintTop { padding: 0 14px; color: var(--ink3); font-size: 12px; }
+/*  The template and the atlas, always on screen, beside Display. */
+#srcLine { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 99px; font-size: 12.5px; color: var(--ink3); white-space: nowrap; pointer-events: none; }
 #srcLine b { color: var(--ink); font-weight: 600; }
+#app.present #srcLine { padding: 0 16px; font-size: 13.5px; }
 .nw { white-space: nowrap; }
-#display #srcLine { position: static; padding: 0 16px; font-size: 13.5px; }
 #compass { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
 #compass button { width: 28px; height: 28px; border-radius: 8px; color: var(--ink2); font: 600 11px var(--font); background: var(--card); border: 1px solid var(--line); }
 #compass button:hover { border-color: var(--primary75); color: var(--primary); }
@@ -190,7 +194,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 .glass { background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); box-shadow: var(--shadow); }
 #display > button { padding: 8px 14px; border-radius: 99px; font-weight: 500; }
 #display > button:hover { color: var(--primary); border-color: var(--primary75); }
-#menu { position: absolute; left: 14px; bottom: 60px; width: 270px; padding: 12px 14px; display: none;
+#menu { position: absolute; left: 14px; bottom: 60px; width: 270px; padding: 12px 14px; display: none; z-index: 8;
   background: var(--glassSoft); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 #menu .seg { background: var(--segSoft); }
 #menu.show { display: block; }
@@ -204,7 +208,8 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #menu input[type=range] { width: 100%; accent-color: var(--primary); }
 #scale { position: absolute; right: 16px; bottom: 18px; color: var(--ink2); font-size: 11px; text-align: right; }
 #scale i { display: block; height: 6px; border: 1px solid var(--ink2); border-top: 0; margin-top: 3px; margin-left: auto; }
-#legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; max-width: 60%; padding: 8px 14px; font-size: 11.5px; }
+/*  the legend and a tour's card sit above the bottom row (Display and the template line) */
+#legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: 62px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; max-width: 60%; padding: 8px 14px; font-size: 11.5px; }
 #legend:empty { display: none; }
 #legend span { display: inline-flex; align-items: center; gap: 6px; }
 #legend .d { width: 9px; height: 9px; border-radius: 3px; }
@@ -242,7 +247,7 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 .tm i { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 3px; margin-top: 6px; }
 .tm b { font-weight: 600; }
 .tm span { grid-column: 2; color: var(--ink2); font-size: 12px; }
-#tourCard { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(580px, calc(100% - 320px)); min-width: 360px; padding: 14px 18px 12px; display: none; z-index: 6; }
+#tourCard { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); width: min(580px, calc(100% - 320px)); min-width: 360px; padding: 14px 18px 12px; display: none; z-index: 6; }
 #stage.touring #tourCard { display: block; }
 #stage.touring #legend, #stage.touring #hintTop { display: none; }
 .tc-top { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
@@ -276,7 +281,8 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #caption summary { font-size: 13.5px; }
 #caption .chip { font-size: 12.5px; }
 #app.fv #presentExit { color: var(--primary); border: 1px solid var(--primary75); }
-#presentExit { display: none; position: absolute; left: 20px; top: 16px; padding: 7px 16px; border-radius: 99px; font-weight: 500; z-index: 7; }
+#presentExit { display: none; padding: 7px 16px; border-radius: 99px; font-weight: 500; pointer-events: auto; }
+#app.present #tl { top: 16px; left: 20px; flex-direction: row; flex-wrap: wrap; align-items: center; z-index: 7; }   /* the way out, then the path */
 #presentExit:hover { color: var(--primary); }
 #app.present { grid-template-columns: 1fr; grid-template-rows: 1fr; gap: 0; padding: 0; }
 #app.present #bar, #app.present #side { display: none; }
@@ -320,19 +326,26 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
   #grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--grip); }
   #tabs { margin-top: 6px; }
   #hintTop, #scale { display: none; }
-  #srcLine { top: 8px; left: 8px; padding: 5px 11px; font-size: 11px; }
+  #tl { top: 8px; left: 8px; right: 100px; }
+  #crumbs { padding: 5px 11px; font-size: 11.5px; }
+  #app.present #tl { top: 8px; left: 8px; }
+  /*  the template line in two short lines beside Display; the legend above them */
+  #srcLine, #app.present #srcLine { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 3px 12px; border-radius: 14px; font-size: 10.5px; line-height: 1.35; }
+  #srcLine > span:nth-child(2) { display: none; }
   #compass { top: 8px; right: 8px; grid-template-columns: repeat(3, 26px); }
   #compass button { width: 26px; height: 26px; }
   #legend .nt { display: none; }
   #menu label kbd { display: none; }   /* no keyboard on a phone */
-  #legend { max-width: calc(100% - 110px); left: auto; right: 8px; transform: none; bottom: 8px; padding: 6px 10px; font-size: 10.5px; }
+  #legend { max-width: calc(100% - 16px); left: auto; right: 8px; transform: none; bottom: 56px; padding: 6px 10px; font-size: 10.5px; }
   #menu { left: 8px; bottom: 52px; width: calc(100% - 16px); max-height: calc(100% - 64px); overflow-y: auto; }
   #tourMenu { left: 8px; right: 8px; width: auto; }
   #tourCard { width: calc(100% - 16px); min-width: 0; bottom: 8px; padding: 12px 14px 10px; }
   #tourCard h3 { font-size: 17px; }
   .tc-top { flex-direction: column-reverse; gap: 2px; }
   #tourCard p { max-height: 5.6em; }
-  #caption { left: 10px; top: 46px; width: calc(100% - 20px); padding: 12px 14px; }
+  #caption, #app.fv #caption { left: 10px; top: 104px; width: calc(100% - 20px); max-height: calc(100% - 190px); padding: 12px 14px; }   /* under the compass */
+  #legalPresent { right: 10px; bottom: 52px; }
+  #app.present #legend { bottom: 72px; }
   #caption h3 { font-size: 21px; }
   #caption p { font-size: 13.5px; }
 }
@@ -523,14 +536,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div id="overlay">
       <div class="ori" id="oT"></div><div class="ori" id="oB"></div><div class="ori" id="oL"></div><div class="ori" id="oR"></div>
     </div>
-    <div id="srcLine" class="glass"></div>
-    <div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to center</div>
+    <div id="tl"><button id="presentExit" class="glass">Leave presentation · P</button><nav id="crumbs" class="glass" aria-label="Where you are"></nav><div id="hintTop">Drag to turn · scroll to zoom · click to inspect · double-click to center</div></div>
     <div id="compass">
       <span></span><button data-v="superior" title="From above">S</button><span></span>
       <button data-v="left" title="From the left">L</button><button data-v="anterior" title="From the front">A</button><button data-v="right" title="From the right">R</button>
       <button data-v="posterior" title="From behind">P</button><button data-v="inferior" title="From below">I</button><button id="vReset" title="Reset the view">⟲</button>
     </div>
-    <div id="display"><button class="glass" id="bDisplay">Display ▾</button></div>
+    <div id="display"><button class="glass" id="bDisplay">Display ▾</button><div id="srcLine" class="glass"></div></div>
     <div id="menu" class="glass">
       <h4>Hemisphere</h4>
       <div class="seg" id="hemi"><button data-h="both" class="on">Both</button><button data-h="L">Left</button><button data-h="R">Right</button></div>
@@ -559,7 +571,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div id="tourCard" class="glass"><div class="tc-top"><span id="tcKick"></span><span id="tcStep"></span></div><h3 id="tcTitle"></h3><p id="tcText"></p>
       <div class="tc-nav"><button class="act" id="tcPrev">← Back</button><div class="tc-prog" id="tcProg"></div><button class="act on" id="tcNext">Next →</button><button class="tc-x" id="tcExit" title="End the tour (Esc)">✕</button></div></div>
     <div id="caption" class="glass"></div>
-    <button id="presentExit" class="glass">Leave presentation · P</button>
   </main>
 </div>
 
@@ -1060,7 +1071,8 @@ function renderSide() {
   const el = $("#scroll");
   $("#sortWrap").style.display = S.sel ? "none" : "";
   renderSort();
-  if (S.sel) { el.innerHTML = pathBar() + sheet(); el.scrollTop = 0; return; }
+  renderCrumbs();
+  if (S.sel) { el.innerHTML = sheet(); el.scrollTop = 0; return; }
   let h = "";
   if (S.tab === "anatomy" && S.sort.anatomy === "groups") {
     const blocks = [["Cortex", (a) => a.kind === "cortex"], ["Deep structures", (a) => a.kind === "subcortical"], ["Cerebellum", (a) => a.kind === "cerebellum"]];
@@ -1114,7 +1126,7 @@ function bars(rows, colourOf, attr) {
   return rows.map(([k, v, l]) => `<button class="bar" ${attr}="${esc(k)}"><span class="l">${esc(l || k)}</span><span class="v">${v}</span><span class="tr"><i style="width:${(100 * v) / max}%;background:${colourOf(k)}"></i></span></button>`).join("");
 }
 const chips = (xs) => `<div class="chips">${xs.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>`;
-//  Where the reader is, as steps from the list down to the choice. The panel shows them as one path; Esc and the
+//  Where the reader is, as steps from the list down to the choice. The 3D view shows them as one path; Esc and the
 //  path's ← go up one step. An area opened from a network sits under that network.
 const listStep = (tab) => ({ name: tab === "anatomy" ? "Anatomy" : "Networks", go: () => openList(tab) });
 function steps() {
@@ -1133,12 +1145,14 @@ function steps() {
   return [listStep("anatomy"), div(a.division), name];
 }
 let STEPS = [];
-function pathBar() {
+function renderCrumbs() {
   STEPS = steps();
-  if (!STEPS.length || TOUR) return "";
-  return `<nav class="path"><button class="up" data-step="${STEPS.length - 2}" title="Up one step (Esc)">←</button>${STEPS.map((x, k) =>
-    (k ? `<span class="sep">›</span>` : "") + (x.here ? `<b>${esc(x.name)}</b>` : `<button data-step="${k}">${esc(x.name)}</button>`)).join("")}</nav>`;
+  const el = $("#crumbs"), on = STEPS.length > 0 && !TOUR;
+  el.innerHTML = on ? `<button class="up" data-step="${STEPS.length - 2}" title="Up one step (Esc)">←</button>${STEPS.map((x, k) =>
+    (k ? `<span class="sep">›</span>` : "") + (x.here ? `<b>${esc(x.name)}</b>` : `<button data-step="${k}">${esc(x.name)}</button>`)).join("")}` : "";
+  el.classList.toggle("show", on);
 }
+$("#crumbs").addEventListener("click", (e) => { const st = e.target.closest("[data-step]"); const x = st && STEPS[+st.dataset.step]; if (x && x.go) x.go(); });
 function up() { const p = steps(); if (p.length > 1) p[p.length - 2].go(); }
 function openList(tab) {
   S.tab = tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
@@ -1208,8 +1222,6 @@ function sheet() {
 $("#scroll").addEventListener("click", (e) => {
   const t = e.target;
   const go = t.closest("[data-div]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]"), tog = t.closest("[data-toggle]"), act = t.closest("[data-act]");
-  const st = t.closest("[data-step]");
-  if (st) { const x = STEPS[+st.dataset.step]; if (x && x.go) x.go(); return; }
   if (act) return action(act.dataset.act);
   if (go) { e.stopPropagation(); return select({ t: "div", id: go.dataset.div }); }
   if (net) return select({ t: "net", id: net.dataset.net });
@@ -1623,7 +1635,6 @@ function setFocusView(on) {
 function setPresent(on) {
   if (S.present === on) return;
   S.present = on; $("#app").classList.toggle("present", on); $("#bPresent").classList.toggle("on", on);
-  (on ? $("#display") : $("#stage")).appendChild($("#srcLine"));
   if (on) document.documentElement.requestFullscreen?.().catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   caption(); namesDirty = true;
@@ -1724,7 +1735,7 @@ function layoutNames() {
   //  what sits on the stage's top corners (the view compass, the mouse hint, a presentation caption): a column whose
   //  names would run under one starts below it
   const sr = stage.getBoundingClientRect();
-  const blocks = ["#compass", "#srcLine", "#hintTop", "#caption"].map((q) => $(q)).filter((e) => e && e.offsetParent !== null)
+  const blocks = ["#compass", "#crumbs", "#hintTop", "#caption"].map((q) => $(q)).filter((e) => e && e.offsetParent !== null)
     .map((e) => { const b = e.getBoundingClientRect(); return { l: b.left - sr.left - 8, r: b.right - sr.left + 8, b: b.bottom - sr.top + 14 }; });
   for (const sideL of [true, false]) {
     const col = top.filter((t) => (t.x < cx) === sideL).sort((p, q) => p.y - q.y);
