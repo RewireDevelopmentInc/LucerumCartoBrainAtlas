@@ -518,7 +518,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <label><span><input type="checkbox" id="cNames">Labels on the brain</span><kbd>L</kbd></label>
       <label><span><input type="checkbox" id="cSpin">Turn slowly</span></label>
       <label><span><input type="checkbox" id="cArcs" checked>Network lines</span></label>
-      <h4 style="margin-top:10px">Cut through</h4>
+      <h4 style="margin-top:10px">Cutting plane</h4>
       <div class="seg" id="cutAxis"><button data-x="off" class="on">Off</button><button data-x="cor">Front</button><button data-x="axi">Top</button><button data-x="sag">Left</button></div>
       <div style="padding:0 2px 6px"><input type="range" id="rCut" min="2" max="98" value="50" disabled></div>
       <div class="note">Cuts the cortex and the cerebellum away; the deep structures stay whole.</div>
@@ -1334,7 +1334,7 @@ addEventListener("click", (e) => {
 });
 $("#cArcs").onchange = (e) => { S.arcs = e.target.checked; refresh(); };
 
-//  ── cut through ──
+//  ── cutting plane ──
 const CUTVIEW = { cor: [-0.55, 0.35, -1], axi: [-0.35, 1, -0.45], sag: [-1, 0.3, -0.25] };
 //  Turning the cut on sweeps the plane in from the brain's edge to where it is set, under a second.
 let cutSweep = null;
