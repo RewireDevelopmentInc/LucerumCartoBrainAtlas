@@ -815,7 +815,7 @@ function refresh() {
     const inSet = set ? set.has(r) : lit && L.sc[r] > 0; isIn[r] = inSet ? 1 : 0;
     const sideOk = S.hemi === "both" || a.side === S.hemi || a.side === "M";
     const cortex = a.kind === "cortex";
-    let al = sideOk ? (cortex ? S.opacity : 1) : 0;
+    let al = sideOk ? (cortex && !(set && inSet) ? S.opacity : 1) : 0;
     const inCtx = !inSet && ctx && ctx.has(r);
     if (al && ghostOthers && !inSet) al = Math.min(al, inCtx ? (cortex ? 0.22 : 0.3) : cortex ? 0.1 : 0.15);
     tgt[r].a = al;
@@ -1033,9 +1033,9 @@ $("#scroll").addEventListener("click", (e) => {
 $("#scroll").addEventListener("change", (e) => { const c = e.target.closest("[data-cmp]"); if (c && c.value) select({ t: "cmp", a: c.dataset.cmp, b: c.value }); });
 $("#scroll").addEventListener("mouseover", (e) => { const r = e.target.closest("[data-area]"); hover(r ? +r.dataset.area : -1); });
 $("#scroll").addEventListener("mouseleave", () => hover(-1));
-$$("#tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); S.sel = null; S.parent = null; renderSide(); refresh(); });
+$$("#tabs button").forEach((b) => b.onclick = () => openList(b.dataset.tab));
 $("#sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (!b) return; S.sort[S.tab] = b.dataset.sort; renderSide(); $("#scroll").scrollTop = 0; });
-$("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) { remember(null); S.sel = null; } renderSide(); refresh(); });
+$("#search").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); if (S.sel) { remember(null); S.sel = null; S.parent = null; } renderSide(); refresh(); });
 
 //  How much of a cortical area can be seen from outside the brain as it stands now: rays come in along the surface's
 //  own normals at up to 80 of its vertices and count those that reach it first. The medial wall, the insula and the
@@ -1062,24 +1062,30 @@ function outsideShare(r) {
   }
   return tried ? seen / tried : 1;
 }
-//  ── Back: every choice is remembered with its tab and whether its area was shown alone, so "↶ Back" in the panel
-//  and the browser's own Back return to exactly the view before. One browser history entry per choice. ──
-const past = []; let restoring = false, skipHashUntil = 0;
+//  ── History: every choice is a step in the browser's history, so its Back and Forward move through the views,
+//  each with the tab and the network an area was opened from. ──
+const views = []; let at = 0, restoring = false, skipHashUntil = 0;
 const sameSel = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-function remember(next, force) {
-  if (restoring || (TOUR && !force) || (!force && sameSel(S.sel, next))) return;
-  past.push({ sel: S.sel, parent: S.parent, tab: S.tab });
-  if (past.length > 60) past.shift();
-  history.pushState({ atlas: past.length }, "");
+const snap = () => ({ sel: S.sel, parent: S.parent, tab: S.tab });
+function remember(next) {
+  if (restoring || TOUR || sameSel(S.sel, next)) return;
+  views[at] = snap(); at++; views.length = at;
+  history.pushState({ atlasAt: at }, "");
 }
-function goBack() {
-  const st = past.pop(); if (!st) return;
+addEventListener("popstate", (e) => {
+  //  A link opened in this tab arrives here unmarked: the hashchange below opens it and makes it a step.
+  if (!e.state || !Number.isInteger(e.state.atlasAt)) return;
+  //  Back during a tour ends the tour where it started, and keeps the history as it was.
+  if (TOUR) { skipHashUntil = performance.now() + 300; endTour(); history.pushState({ atlasAt: at }, ""); writeHash(true); return; }
+  const to = e.state.atlasAt;
+  if (to === at || !views[to]) return;
+  views[at] = snap(); at = to; skipHashUntil = performance.now() + 300;
+  const v = views[to];
   restoring = true;
-  S.tab = st.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
-  select(st.sel, st.parent);
+  S.tab = v.tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
+  select(v.sel, v.parent);
   restoring = false;
-}
-addEventListener("popstate", () => { if (!past.length) return; skipHashUntil = performance.now() + 300; goBack(); });
+});
 //  An area chosen while a network, a comparison or a division is open stays under it while it holds the area, so
 //  the path, the dimmer network around it and its lines remain; an area outside it starts afresh.
 function parentFor(sel) {
@@ -1089,8 +1095,17 @@ function parentFor(sel) {
   if (S.sel && S.sel.t === "area" && holds(S.parent)) return S.parent;
   return null;
 }
+//  A chosen area the Display filters hide (its hemisphere, or Cortex / Deep structures / Cerebellum turned off) is
+//  shown again, or choosing it would show nothing.
+function reveal(r) {
+  const a = A[r], key = a.kind === "cortex" ? "cortex" : a.kind === "cerebellum" ? "cereb" : "deep";
+  const box = { cortex: "#cCortex", deep: "#cDeep", cereb: "#cCereb" }[key];
+  if (!S.show[key]) { S.show[key] = true; $(box).checked = true; }
+  if (S.hemi !== "both" && a.side !== "M" && a.side !== S.hemi) { S.hemi = "both"; $$("#hemi button").forEach((x) => x.classList.toggle("on", x.dataset.h === "both")); }
+}
 function select(sel, parent, opts) {
   remember(sel);
+  if (sel && sel.t === "area") reveal(sel.id);
   const fromBrain = opts && opts.fromBrain;
   S.parent = arguments.length > 1 && parent !== undefined ? parent : parentFor(sel);
   if (S.parent && S.parent.t === "div") S.parent = null;          // the path already runs through the division
@@ -1185,8 +1200,8 @@ let down = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; stopSpin(); });
 renderer.domElement.addEventListener("pointerup", (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-  //  A click on an area chooses it; a click on empty space or on tissue keeps the choice (leave it with the panel's
-  //  "← Anatomy", Esc or Back). In a tour, Back and Next move: the brain only names what is under the pointer.
+  //  A click on an area chooses it; a click on empty space or on tissue keeps the choice (leave it with the path,
+  //  Esc or the browser's Back). In a tour, Back and Next move: the brain only names what is under the pointer.
   if (TOUR) return;
   const h = pick(e); if (h && h.region >= 0) select({ t: "area", id: h.region }, undefined, { fromBrain: true });
 });
@@ -1521,7 +1536,7 @@ function writeHash(now) {
     if (S.names) p.set("names", "1");
     if (S.hemi !== "both") p.set("hemi", S.hemi);
     if (S.view) p.set("view", S.view);
-    history.replaceState(null, "", "#" + p);
+    history.replaceState(history.state, "", "#" + p);
   };
   now ? run() : (hashT = setTimeout(run, 250));
 }
@@ -1628,6 +1643,7 @@ function openLinked(sel, view) {
 }
 if (start.explode) setExplode(true);
 if (start.names) setNames(true);
+history.replaceState({ atlasAt: 0 }, "");
 restoring = true; openLinked(linked, start.view); restoring = false;
 //  A new link into a tab that already shows the atlas changes only the part after "#": open what it names, too.
 //  (The page writes its own state with replaceState, which never fires this.)
@@ -1637,7 +1653,8 @@ addEventListener("hashchange", () => {
   const was = S.sel; S.sel = null;
   const st = readHash(), sel = S.sel; S.sel = was;
   setColour(S.colour); setExplode(st.explode); setNames(st.names);
-  openLinked(sel, st.view);
+  views[at] = snap(); at++; views.length = at; history.replaceState({ atlasAt: at }, "");
+  restoring = true; openLinked(sel, st.view); restoring = false;
 });
 if (intro && !CALM) {
   //  The opening: the pieces come together from the exploded view while the camera glides in.
