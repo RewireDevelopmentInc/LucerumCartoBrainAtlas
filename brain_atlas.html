@@ -256,6 +256,18 @@ button.chip:hover { border-color: var(--primary75); color: var(--primary); }
 #caption .k { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--kick); }
 #caption h3 { margin: 4px 0 6px; font-size: 30px; line-height: 1.2; font-weight: 700; color: var(--primary); }
 #caption p { margin: 0; font-size: 16px; line-height: 1.55; }
+#app.fv #caption { max-height: calc(100% - 150px); overflow-y: auto; width: min(480px, 38%); }
+#app.fv #caption p { font-size: 15px; }
+#caption .ids { margin: -2px 0 10px; font-size: 13px; color: var(--ink2); }
+#caption .up { all: unset; cursor: pointer; display: inline-block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--primary); }
+#caption .up:hover { text-decoration: underline; }
+#caption .more { all: unset; cursor: pointer; color: var(--primary); font-weight: 500; font-size: 14px; }
+#caption .acts { margin: 14px 0 4px; }
+#caption .act { font-size: 13.5px; padding: 7px 16px; }
+#caption details { margin: 10px 0 0; }
+#caption summary { font-size: 13.5px; }
+#caption .chip { font-size: 12.5px; }
+#app.fv #presentExit { color: var(--primary); border: 1px solid var(--primary75); }
 #presentExit { display: none; position: absolute; left: 20px; top: 16px; padding: 7px 16px; border-radius: 99px; font-weight: 500; z-index: 7; }
 #presentExit:hover { color: var(--primary); }
 #app.present { grid-template-columns: 1fr; grid-template-rows: 1fr; gap: 0; padding: 0; }
@@ -878,7 +890,7 @@ function placeArcs() {
 
 //  ── state ──
 const S = { colour: "regions", sel: null, hover: -1, explode: false, names: false, hemi: "both", show: { cortex: true, deep: true, cereb: true, stem: true },
-  opacity: 1, tab: "anatomy", q: "", parent: null, fadeRest: true, open: new Set(), sort: { anatomy: "groups", networks: "az" },
+  opacity: 1, tab: "anatomy", q: "", parent: null, fadeRest: true, fv: false, open: new Set(), sort: { anatomy: "groups", networks: "az" },
   arcs: true, cut: { axis: "off", at: 0.5 }, present: false, light: null };
 //  Compare: the first network, the second, the areas both hold (Carto's primary, an orange apart from it, Carto's purple).
 const CMP = { a: "#2E61DB", b: "#F08A3C", both: "#9732C2" };
@@ -955,7 +967,7 @@ function refresh() {
   //  from outside (deep, or on the inner surface) shows alone even then. Networks and divisions always do.
   const areaSel = S.sel && S.sel.t === "area";
   const mustFade = areaSel && (A[S.sel.id].kind !== "cortex" || insideArea(S.sel.id));
-  const ghostOthers = (!!set && (!areaSel || S.fadeRest || mustFade)) || lit;
+  const ghostOthers = (!!set && (!areaSel || S.fadeRest || mustFade || S.fv)) || lit;
   const ctx = areaSel && S.parent ? members(S.parent) : null;     // the network it was opened from, kept dimmer
   A.forEach((a, r) => {
     const inSet = set ? set.has(r) : lit && L.sc[r] > 0; isIn[r] = inSet ? 1 : 0;
@@ -1258,7 +1270,8 @@ function select(sel, parent, opts) {
   S.sel = sel;
   const tab = sel && sel.t !== "set" ? (sel.t === "net" || sel.t === "cmp" || S.parent ? "networks" : "anatomy") : S.tab;
   if (tab !== S.tab) { S.tab = tab; $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab)); }
-  renderSide(); refresh();
+  S.fvMore = false;
+  renderSide(); refresh(); caption();
   if (sel && sel.t === "area" && !fromBrain && !TOUR) turnTo(sel.id);
   if (sel && sel.t === "area") flashArea(sel.id, 1);
   if (sel && sel.t === "cmp") {
@@ -1515,9 +1528,41 @@ $("#bTours").onclick = (e) => { e.stopPropagation(); $("#tourMenu").classList.to
 $("#tourMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-tour]"); if (b) startTour(b.dataset.tour === "div" ? tourOfDivisions() : tourOfNet(b.dataset.tour)); });
 
 //  ── presentation: the brain alone, full screen, with large captions ──
+//  The focus view's caption: what Carto's own card shows for the area or the network (its names, description,
+//  networks or areas, RDoC sub-domains), with the few actions the view needs. Long parts fold.
+function focusCaption(s) {
+  //  Up only to the network (or comparison) an area was opened from: the view has no page for a division.
+  const P = steps(), upStep = s.t === "area" && S.parent && P.length > 2 ? P[P.length - 2] : null;
+  const up = upStep ? `<button class="up" data-step="${P.length - 2}">← ${esc(upStep.name)}</button>` : "";
+  const fold = (title, n, body, open) => n ? `<details${open ? " open" : ""}><summary>${esc(title)}<span class="c">${n}</span></summary><div>${body}</div></details>` : "";
+  if (s.t === "area") {
+    const a = A[s.id], nets = netsOf[s.id].map((id) => netById[id]);
+    const netChips = `<div class="chips">${nets.map((n) => `<button class="chip" data-net="${esc(n.id)}"><span class="d" style="background:${netColour[n.id]}"></span>${esc(n.abbr)} — ${esc(n.name)}</button>`).join("")}</div>`;
+    return `${up}<div class="k">${esc(SIDE[a.side])} · ${esc(a.division)}</div><h3>${esc(label(a))}</h3>
+      <div class="ids">${esc(a.short)} · ${esc(a.name)} · ${esc(KIND[a.kind])}</div>
+      ${a.text ? `<p>${esc(a.text)}</p>` : ""}
+      <div class="acts"><button class="act" data-act="centre">Zoom in</button>${a.side !== "M" ? `<button class="act" data-act="twin">${a.side === "L" ? "Right side →" : "← Left side"}</button>` : ""}</div>
+      ${fold(nets.length === 1 ? "Belongs to network" : "Belongs to networks", nets.length, netChips, true)}
+      ${fold(a.subdomains.length === 1 ? "RDoC sub-domain" : "RDoC sub-domains", a.subdomains.length, chips(a.subdomains), false)}`;
+  }
+  if (s.t === "net") {
+    const n = netById[s.id], ids = n.areas.map((x) => areaIdx[x]).filter((r) => r !== undefined).sort(byName);
+    const short = brief(n.text, 2), long = n.text.length > short.length + 2;
+    const areaChips = `<div class="chips">${ids.map((r) => `<button class="chip" data-area="${r}"><span class="d" style="background:${A[r].color}"></span>${esc(label(A[r]))}${A[r].side === "L" ? " L" : A[r].side === "R" ? " R" : ""}</button>`).join("")}</div>`;
+    const sub = n.subdomains.map((d) => [d, ids.filter((r) => A[r].subdomains.includes(d)).length]);
+    const subChips = `<div class="chips">${sub.map(([d, k]) => `<span class="chip">${esc(d)}${k ? ` · ${k} area${k === 1 ? "" : "s"}` : ""}</span>`).join("")}</div>`;
+    return `${up}<div class="k">${esc(n.tag)}</div><h3>${esc(n.name)}</h3><div class="ids">${esc(n.abbr)} · ${ids.length} areas</div>
+      <p>${esc(S.fvMore ? n.text : short)}${long ? ` <button class="more" data-more="1">${S.fvMore ? "Less" : "Read more"}</button>` : ""}</p>
+      <div class="acts"><button class="act on" data-act="tour">▶ Take the tour</button></div>
+      ${fold(ids.length === 1 ? "Member area" : "Member areas", ids.length, areaChips, false)}
+      ${fold(n.subdomains.length === 1 ? "RDoC sub-domain" : "RDoC sub-domains", n.subdomains.length, subChips, false)}`;
+  }
+  return "";
+}
 function caption() {
   const el = $("#caption"), s = S.sel;
   if (!S.present || TOUR || !s) { el.style.display = "none"; return; }
+  if (S.fv && (s.t === "area" || s.t === "net")) { el.innerHTML = focusCaption(s); el.style.display = "block"; return; }
   let k = "", t = "", p = "";
   if (s.t === "area") { const a = A[s.id]; k = `${SIDE[a.side]} · ${a.division}`; t = label(a); p = brief(a.text, 3); }
   else if (s.t === "net") { const n = netById[s.id]; k = n.tag; t = n.name; p = brief(n.text, 3); }
@@ -1529,6 +1574,23 @@ function caption() {
   }
   el.innerHTML = `<div class="k">${esc(k)}</div><h3>${esc(t)}</h3>${p ? `<p>${esc(p)}</p>` : ""}`; el.style.display = "block";
 }
+$("#caption").addEventListener("click", (e) => {
+  const t = e.target, st = t.closest("[data-step]"), act = t.closest("[data-act]"), net = t.closest("[data-net]"), ar = t.closest("[data-area]");
+  if (t.closest("[data-more]")) { S.fvMore = !S.fvMore; caption(); return; }
+  if (st) { const x = STEPS[+st.dataset.step] || steps()[+st.dataset.step]; if (x && x.go) x.go(); return; }
+  if (act) return action(act.dataset.act);
+  if (net) return select({ t: "net", id: net.dataset.net });
+  if (ar) return select({ t: "area", id: +ar.dataset.area });
+});
+//  ── the focus view: what Carto's card button opens (#sel=…&mode=focus). Presentation mode on one area or network,
+//  with Carto's information beside it and one way out to the full atlas. ──
+function setFocusView(on) {
+  if (S.fv === on) return;
+  S.fv = on; $("#app").classList.toggle("fv", on);
+  $("#presentExit").textContent = on ? "Explore the full atlas →" : "Leave presentation · P";
+  if (on) setPresent(true); else { setPresent(false); renderSide(); }
+  refresh(); caption(); writeHash();
+}
 function setPresent(on) {
   if (S.present === on) return;
   S.present = on; $("#app").classList.toggle("present", on); $("#bPresent").classList.toggle("on", on);
@@ -1536,9 +1598,9 @@ function setPresent(on) {
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   caption(); namesDirty = true;
 }
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.present) setPresent(false); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.present && !S.fv) setPresent(false); });
 $("#bPresent").onclick = () => setPresent(!S.present);
-$("#presentExit").onclick = () => setPresent(false);
+$("#presentExit").onclick = () => (S.fv ? setFocusView(false) : setPresent(false));
 $$("#hemi button").forEach((b) => b.onclick = () => { S.hemi = b.dataset.h; $$("#hemi button").forEach((x) => x.classList.toggle("on", x === b)); refresh(); });
 $("#cCortex").onchange = (e) => { S.show.cortex = e.target.checked; refresh(); };
 $("#rOpacity").oninput = (e) => { S.opacity = e.target.value / 100; refresh(); };
@@ -1589,10 +1651,10 @@ addEventListener("keydown", (e) => {
   else if (k === "l" || k === "n") setNames(!S.names);
   else if (k === "c") { $("#cCortex").checked = !$("#cCortex").checked; S.show.cortex = $("#cCortex").checked; refresh(); }
   else if (k === "t") $("#bTheme").click();
-  else if (k === "p") setPresent(!S.present);
+  else if (k === "p") { if (!S.fv) setPresent(!S.present); }
   else if (TOUR && e.key === "ArrowRight") step(1);
   else if (TOUR && e.key === "ArrowLeft") step(-1);
-  else if (k === "escape") { if (TOUR) endTour(); else if (S.present) setPresent(false); else if (S.sel) up(); else if (S.q) clearSearch(); }
+  else if (k === "escape") { if (TOUR) endTour(); else if (S.fv) setFocusView(false); else if (S.present) setPresent(false); else if (S.sel) up(); else if (S.q) clearSearch(); }
 });
 
 //  ── names on the brain: the largest areas in sight, named in two columns beside the brain ──
@@ -1685,6 +1747,7 @@ function writeHash(now) {
     if (S.names) p.set("names", "1");
     if (S.hemi !== "both") p.set("hemi", S.hemi);
     if (S.view) p.set("view", S.view);
+    if (S.fv) p.set("mode", "focus");
     history.replaceState(history.state, "", "#" + p);
   };
   now ? run() : (hashT = setTimeout(run, 250));
@@ -1704,7 +1767,7 @@ function readHash() {
   $$("#colour button").forEach((x) => x.classList.toggle("on", x.dataset.c === S.colour));
   $$("#hemi button").forEach((x) => x.classList.toggle("on", x.dataset.h === S.hemi));
   $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
-  return { explode: p.get("explode") === "1", names: p.get("names") === "1", view: p.get("view") };
+  return { explode: p.get("explode") === "1", names: p.get("names") === "1", view: p.get("view"), focus: p.get("mode") === "focus" };
 }
 
 //  ── frame ──
@@ -1794,6 +1857,7 @@ if (start.explode) setExplode(true);
 if (start.names) setNames(true);
 history.replaceState({ atlasAt: 0 }, "");
 restoring = true; openLinked(linked, start.view); restoring = false;
+if (start.focus && linked && (linked.t === "area" || linked.t === "net")) setFocusView(true);
 //  A new link into a tab that already shows the atlas changes only the part after "#": open what it names, too.
 //  (The page writes its own state with replaceState, which never fires this.)
 addEventListener("hashchange", () => {
@@ -1804,6 +1868,7 @@ addEventListener("hashchange", () => {
   setColour(S.colour); setExplode(st.explode); setNames(st.names);
   views[at] = snap(); at++; views.length = at; history.replaceState({ atlasAt: at }, "");
   restoring = true; openLinked(sel, st.view); restoring = false;
+  setFocusView(!!(st.focus && sel && (sel.t === "area" || sel.t === "net")));
 });
 if (intro && !CALM) {
   //  The opening: the pieces come together from the exploded view while the camera glides in.

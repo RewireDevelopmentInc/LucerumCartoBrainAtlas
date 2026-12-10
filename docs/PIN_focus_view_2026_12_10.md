@@ -1,6 +1,22 @@
-# Pinned: the focus view (2026-12-10)
+# The focus view (2026-12-10)
 
-Not built. The owner asked to pin it and fix the list of smaller problems first.
+**Page side BUILT 2026-12-10** (screenshots `docs/mockups/focus_view_area_built.png`, `focus_view_network_built.png`).
+The Carto side below is still not built.
+
+## Built: what the caption shows (what Carto's own card shows)
+
+Read from Carto: `src/qeeg/atlasinformationprovider.cpp` (nodeContent, networkContent), `src/utils/infocontent.cpp`
+(forArea, forNetwork), the card pills in `qml/Components/delegates/LKarBrainAreasDelegate.qml:48` and
+`LKarAssemblyDelegate.qml:42`.
+
+- Area: hemisphere · division (Carto's hemisphere and lobe pills), the anatomical name, the visible name and the atlas
+  name (Carto's title and names), the full description, "Belongs to networks" (ABBR — name, each opens that network
+  in the view), RDoC sub-domains (folded). Actions: Zoom in, Right side → / ← Left side. "← DMN" when the area was
+  opened from a network.
+- Network: tagline (Carto's pill), name, abbreviation and area count, the description (two sentences, "Read more"),
+  ▶ Take the tour, member areas (folded; each opens the area in the view, under the network), RDoC sub-domains with
+  how many member areas carry each (folded).
+- Not shown, as in Carto: no grades, citations or percentages.
 
 ## What it is
 
