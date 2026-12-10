@@ -884,7 +884,7 @@ function sheet() {
     const c = netColour[n.id];
     return crumb([esc(n.abbr)]) + `<div class="sheet">
       <h1>${esc(n.name)}</h1><span class="tag" style="background:${c}22;color:${c}">${esc(n.tag)}</span>
-      <p>${esc(n.text)}</p>
+      <p>${esc(TOUR && TOUR.net === n.id ? onlyThis(n.text, n.id) : n.text)}</p>
       <div class="acts other-nets"><button class="act on" data-act="tour">▶ Take the tour</button>${cmpSelect(n)}</div>
       <details open><summary>What it does<span class="c">${n.functions.length}</span></summary><div>${chips(n.functions)}</div></details>
       <details open><summary>Where it sits<span class="c">${ids.length} areas</span></summary><div>${bars(Object.entries(byDiv).sort((p, q) => q[1] - p[1]), (k) => divColour[k], "data-div")}</div></details>
@@ -1086,6 +1086,19 @@ $$("#cutAxis button").forEach((b) => b.onclick = () => {
 $("#rCut").oninput = (e) => { S.cut.at = e.target.value / 100; applyCut(); };
 
 //  ── guided tours: built from Carto's own texts, nothing written here about the brain ──
+//  A network's tour talks about that network only: every sentence naming another network (its name in any case, or
+//  its abbreviation as a word) is left out of what the tour shows.
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function onlyThis(text, id) {
+  //  whole words only, and this network's own name and abbreviation are blanked first: "Somatomotor Network" is not
+  //  the "Motor Network", and "DMN MTd Hub" is not the "DMN"
+  const me = netById[id], others = NETS.filter((o) => o.id !== id);
+  const own = new RegExp(`\\b(${[me.name, me.abbr, me.id].map(escRe).join("|")})\\b`, "gi");
+  const names = new RegExp(`\\b(${others.map((o) => escRe(o.name)).join("|")})\\b`, "i");
+  const abbrs = new RegExp(`\\b(${others.flatMap((o) => [o.abbr, o.id]).map(escRe).join("|")})\\b`);
+  const x = String(text || "").match(/[^.!?]+[.!?]+(?=\s|$)/g);
+  return x ? x.filter((t) => { const u = t.replace(own, " "); return !names.test(u) && !abbrs.test(u); }).join(" ").trim() : String(text || "");
+}
 const brief = (t, n = 2) => { const x = String(t || "").match(/[^.!?]+[.!?]+(?=\s|$)/g); return x ? x.slice(0, n).join(" ").trim() : String(t || ""); };
 const ORIGIN = () => new THREE.Vector3();
 const outward = (p) => (p.length() > 18 ? p.clone().normalize().toArray() : HOME);
@@ -1096,16 +1109,16 @@ function tourOfNet(id) {
   for (const i of ids) { const k = label(A[i]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
   const vol = (g) => g.reduce((s, i) => s + A[i].volume, 0);
   const top = [...groups.values()].sort((p, q) => vol(q) - vol(p)).slice(0, 5);
-  const stops = [{ kick: n.tag, title: n.name, text: brief(n.text, 3), sel: { t: "net", id }, cam: [ORIGIN(), HOME, null] }];
+  const stops = [{ kick: n.tag, title: n.name, text: brief(onlyThis(n.text, id), 3), sel: { t: "net", id }, cam: [ORIGIN(), HOME, null] }];
   for (const g of top) {
     const a = A[g[0]], show = g.find((i) => A[i].side === "L") ?? g[0], p = areaWorld(show);
-    stops.push({ kick: `${g.length > 1 ? "Both sides" : SIDE[a.side]} · ${a.division}`, title: label(a), text: brief(a.text, 2) || `One of the ${n.name}'s areas.`,
-      sel: { t: "set", ids: g, name: label(a), text: a.text }, cam: [p, outward(p), 320] });
+    stops.push({ kick: `${g.length > 1 ? "Both sides" : SIDE[a.side]} · ${a.division}`, title: label(a), text: brief(onlyThis(a.text, id), 2) || `One of the ${n.name}'s areas.`,
+      sel: { t: "set", ids: g, name: label(a), text: onlyThis(a.text, id) }, cam: [p, outward(p), 320] });
   }
   //  the tour stays on this one network: no other network is named in it
   stops.push({ kick: "Your turn", title: `${n.abbr}: ${ids.length} areas`, sel: { t: "net", id }, cam: [ORIGIN(), HOME, null],
     text: `Those were its ${top.length} largest areas. Choose any area on the brain or on the left to read about it.` });
-  return { name: n.name, stops };
+  return { name: n.name, net: id, stops };
 }
 function tourOfDivisions() {
   const divs = D.divisions;
@@ -1145,7 +1158,7 @@ function showStop(i) {
 function endTour() {
   if (!TOUR) return;
   const c = TOUR.colour; TOUR = null; stage.classList.remove("touring");
-  if (S.colour !== c) setColour(c); caption();
+  if (S.colour !== c) setColour(c); caption(); renderSide();
 }
 const step = (d) => { if (!TOUR) return; const i = TOUR.i + d; if (i < 0) return; if (i >= TOUR.stops.length) endTour(); else showStop(i); };
 $("#tcPrev").onclick = () => step(-1); $("#tcNext").onclick = () => step(1); $("#tcExit").onclick = endTour;
