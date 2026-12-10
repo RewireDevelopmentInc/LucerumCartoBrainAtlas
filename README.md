@@ -37,12 +37,14 @@ Without `--page-only` the build makes the anatomy again from `~/Data/Lucerum/ICB
 
 ## The brain in Carto's report
 
-Carto's Live HTML report draws the same folded brain. It is made here too, and the result is copied into
-LucerumCarto:
+Carto's Live HTML report draws the same folded brain, made by the same build. `--report` builds the anatomy
+in full (slow) and writes only that brain, no page:
 
 ```bash
-python3 source/build.py --page-only --report ../LucerumCarto/resources/report/brain/template_brain_v1.json
+python3 source/build.py --report ../LucerumCarto/resources/report/brain/template_brain_v1.json
 ```
+
+`--report` does nothing together with `--page-only`.
 
 ## Licences
 
